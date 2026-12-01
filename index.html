@@ -259,7 +259,7 @@
 
       <footer class="no-print px-6 py-4 text-center sm:text-left text-xs text-slate-500 border-t border-slate-200/80 bg-white/60">
         <div class="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
-          <span>Aston Tanjungpinang • IT Operations Report • Standar Operasional </span>
+          <span>Aston Tanjungpinang • IT Operations Report • Standar Operasional 2026–2027</span>
           <button id="resetDemoBtn" type="button" class="text-rose-600 hover:underline font-medium">Reset ke Data Awal</button>
         </div>
       </footer>
@@ -473,7 +473,6 @@
 
     function saveState() {
       try {
-        // Hindari menyimpan base64 besar jika sudah ada imageUrl dari Google Drive
         const slimWifi = state.wifiInspections.map((item) => ({
           ...item,
           imageDataUrl: item.imageUrl ? '' : (item.imageDataUrl || ''),
@@ -625,7 +624,6 @@
             };
           });
 
-          // Gabungkan data Google Sheets (terbaru di atas) dengan contoh lokal yang belum terhapus jika sheet masih kosong
           if (remoteWifi.length > 0) {
             state.wifiInspections = remoteWifi.reverse();
           }
@@ -729,10 +727,10 @@
 
     function escapeHtml(str) {
       return String(str ?? '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
+        .replace(/&/g, '&')
+        .replace(/</g, '<')
+        .replace(/>/g, '>')
+        .replace(/"/g, '"');
     }
 
     function showToast(message, type = 'success') {
@@ -1646,7 +1644,6 @@
         const entryId = Date.now();
         const picName = state.meta?.pengisi || '-';
 
-        // Kirim ke Google Sheets + Upload Gambar ke Google Drive
         const apiRes = await postToSheets({
           action: 'addWifi',
           item: {
@@ -1758,8 +1755,7 @@
             `"${String(r.imageUrl || '').replace(/"/g, '""')}"`,
           ].join(',')),
         ];
-        const blob = new Blob([lines.join('
-')], { type: 'text/csv;charset=utf-8;' });
+        const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         const periodTag = wifiReportMode === 'daily' ? wifiFilterDate : wifiFilterMonth;
