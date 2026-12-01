@@ -89,6 +89,27 @@
     </div>
   </div>
 
+  <!-- Modal Preview Gambar AP Status Page -->
+  <div id="imagePreviewModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/75 p-4 no-print">
+    <div class="w-full max-w-2xl rounded-2xl bg-white p-4 shadow-2xl border border-slate-200 space-y-3">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+        <h3 id="imagePreviewTitle" class="text-sm font-bold text-slate-900 truncate">AP Status Page</h3>
+        <button id="closeImagePreviewBtn" type="button" class="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="flex items-center justify-center bg-slate-100 rounded-xl overflow-hidden max-h-[70vh]">
+        <img id="imagePreviewSrc" src="" alt="Preview AP Status" class="max-h-[70vh] w-auto object-contain" />
+      </div>
+      <div class="flex justify-end">
+        <a id="imagePreviewLink" href="#" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 rounded-xl bg-sky-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-sky-700 transition">
+          <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+          <span>Buka Ukuran Penuh</span>
+        </a>
+      </div>
+    </div>
+  </div>
+
   <!-- Layar Login Saat Pengguna Keluar -->
   <div id="loginScreen" class="hidden min-h-screen items-center justify-center p-4">
     <div class="w-full max-w-md rounded-2xl bg-white border border-slate-200 shadow-lg p-6 space-y-5">
@@ -194,12 +215,12 @@
           <div class="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-4">
             <div class="rounded-xl border border-slate-200/90 bg-slate-50/50 px-4 py-3">
               <div class="text-[11px] font-semibold tracking-wider uppercase text-slate-500">TANGGAL</div>
-              <div id="metaTanggal" class="mt-1 text-base sm:text-lg font-bold text-slate-900 tabular-nums">11/30/2026</div>
+              <div id="metaTanggal" class="mt-1 text-base sm:text-lg font-bold text-slate-900 tabular-nums">12/1/2026</div>
             </div>
 
             <div class="rounded-xl border border-slate-200/90 bg-slate-50/50 px-4 py-3">
               <div class="text-[11px] font-semibold tracking-wider uppercase text-slate-500">PRA-ISI DARI</div>
-              <div id="metaPraIsiDari" class="mt-1 text-base sm:text-lg font-bold text-slate-900 tabular-nums">11/27/2026</div>
+              <div id="metaPraIsiDari" class="mt-1 text-base sm:text-lg font-bold text-slate-900 tabular-nums">11/30/2026</div>
             </div>
 
             <div class="rounded-xl border border-slate-200/90 bg-slate-50/50 px-4 py-3 flex items-center justify-between gap-2">
@@ -238,7 +259,7 @@
 
       <footer class="no-print px-6 py-4 text-center sm:text-left text-xs text-slate-500 border-t border-slate-200/80 bg-white/60">
         <div class="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
-          <span>Aston Tanjungpinang • IT Operations Report • Standar Operasional 2026–2027</span>
+          <span>Aston Tanjungpinang • IT Operations Report • Standar Operasional </span>
           <button id="resetDemoBtn" type="button" class="text-rose-600 hover:underline font-medium">Reset ke Data Awal</button>
         </div>
       </footer>
@@ -250,7 +271,7 @@
     // 1. KONFIGURASI GOOGLE SHEETS, HAK AKSES MENU & DATA AWAL
     // =========================================================================
     const SHEETS_API_URL = 'https://script.google.com/macros/s/AKfycbxBMkoadudFDIHPFZ4jIFVQ-av96jOdtPzP5iC5eV0lypt8y5nD9Ut4nweKgAlM3z8n_g/exec';
-    const STORAGE_KEY = 'it_ops_report_v5_aston_tanjungpinang';
+    const STORAGE_KEY = 'it_ops_report_v6_aston_tanjungpinang';
 
     const NAV_ITEMS = [
       { id: 'dashboard', label: 'Dashboard', icon: 'layout-grid' },
@@ -272,6 +293,8 @@
       'IT Trainee': ['dashboard', 'activity', 'wifi', 'wifi-form'],
     };
 
+    const TODAY_ISO = '2026-12-01';
+
     const DEFAULT_STATE = {
       activeTab: 'daily',
       sidebarCollapsed: false,
@@ -292,8 +315,8 @@
         },
       ],
       meta: {
-        tanggal: '2026-11-30',
-        praIsiDari: '2026-11-27',
+        tanggal: TODAY_ISO,
+        praIsiDari: '2026-11-30',
         pengisi: 'Ian Avilino',
       },
       dailyLogs: [
@@ -315,7 +338,7 @@
       wifiInspections: [
         {
           id: 901,
-          date: '2026-11-30',
+          date: '2026-12-01',
           time: '08:18',
           areaType: 'Public Area',
           areaName: 'Lobby Utama',
@@ -325,13 +348,15 @@
           throughputMbps: '265',
           imageFileName: 'ap-lobby-status.png',
           imageDataUrl: '',
+          imageUrl: '',
           healthStatus: 'Optimal',
           healthBadgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-          pic: '',
+          pic: 'Ian Avilino',
+          synced: false,
         },
         {
           id: 902,
-          date: '2026-11-27',
+          date: '2026-11-30',
           time: '10:30',
           areaType: 'Rooms',
           areaName: 'Room 508',
@@ -341,14 +366,16 @@
           throughputMbps: '140',
           imageFileName: 'ap-rm508-status.png',
           imageDataUrl: '',
+          imageUrl: '',
           healthStatus: 'Optimal',
           healthBadgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-          pic: '',
+          pic: 'Ian Avilino',
+          synced: false,
         },
       ],
       activities: [
-        { id: 101, time: '27/11 14:20', category: 'Network', title: 'Cek latency ISP utama & link backup Tanjungpinang', status: 'Selesai', pic: '-' },
-        { id: 102, time: '27/11 10:05', category: 'Server', title: 'Verifikasi backup VM & PMS harian', status: 'Selesai', pic: '-' },
+        { id: 101, time: '01/12 09:20', category: 'Network', title: 'Cek latency ISP utama & link backup Tanjungpinang', status: 'Selesai', pic: 'Ian Avilino' },
+        { id: 102, time: '01/12 08:05', category: 'Server', title: 'Verifikasi backup VM & PMS harian', status: 'Selesai', pic: 'Ian Avilino' },
       ],
       maintenances: [
         { id: 301, date: '2026-11-25', asset: 'Core Switch & Rack Server Lt. 1', type: 'Preventive', status: 'Selesai', notes: 'Pembersihan debu & kerapian kabel' },
@@ -358,7 +385,7 @@
         { id: 502, code: 'INV-TPI-AP12', name: 'Ruijie Reyee RG-AP820-L', category: 'Access Point', location: 'Lantai 5', condition: 'Perlu Cek' },
       ],
       handovers: [
-        { id: 601, date: '2026-11-27', fromShift: 'Shift Pagi (07:00-15:00)', toShift: 'Shift Sore (15:00-23:00)', officer: '-', summary: 'Server aman, 1.528 unique client, lanjut pantau operasional sore.' },
+        { id: 601, date: '2026-11-30', fromShift: 'Shift Pagi (07:00-15:00)', toShift: 'Shift Sore (15:00-23:00)', officer: 'Ian Avilino', summary: 'Server aman, jaringan optimal, lanjut pantau operasional sore.' },
       ],
     };
 
@@ -368,10 +395,11 @@
     let showTransferTable = false;
 
     let wifiReportMode = 'daily';
-    let wifiFilterDate = '2026-11-30';
-    let wifiFilterMonth = '2026-11';
+    let wifiFilterDate = TODAY_ISO;
+    let wifiFilterMonth = '2026-12';
     let wifiFilterAreaType = 'ALL';
     let pendingWifiImageData = '';
+    let isSubmittingWifi = false;
     let selectedPermUserId = null;
 
     function normalizeMenusList(menus, role) {
@@ -445,10 +473,16 @@
 
     function saveState() {
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        // Hindari menyimpan base64 besar jika sudah ada imageUrl dari Google Drive
+        const slimWifi = state.wifiInspections.map((item) => ({
+          ...item,
+          imageDataUrl: item.imageUrl ? '' : (item.imageDataUrl || ''),
+        }));
+        const toSave = { ...state, wifiInspections: slimWifi };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(toSave));
       } catch (err) {
         console.error('Gagal menyimpan ke localStorage:', err);
-        showToast('Penyimpanan browser penuh (misalnya karena ukuran gambar). Coba hapus log lama atau pakai gambar < 500 KB.', 'error');
+        showToast('Penyimpanan browser penuh. Gunakan tombol Sync Sheets untuk memuat data dari server.', 'error');
       }
     }
 
@@ -509,7 +543,7 @@
     }
 
     function normalizeDateToIso(str) {
-      if (!str) return '2026-11-30';
+      if (!str) return TODAY_ISO;
       if (/^\d{4}-\d{2}-\d{2}$/.test(str)) return str;
       const parts = String(str).split('/');
       if (parts.length === 3) {
@@ -519,6 +553,13 @@
         return `${y}-${m}-${d}`;
       }
       return String(str);
+    }
+
+    function getBadgeClassByHealth(status) {
+      if (status === 'Optimal') return 'bg-emerald-50 text-emerald-700 border-emerald-200';
+      if (status === 'Perlu Pantau') return 'bg-amber-50 text-amber-700 border-amber-200';
+      if (status === 'Perlu Tindakan') return 'bg-rose-50 text-rose-700 border-rose-200';
+      return 'bg-slate-100 text-slate-700 border-slate-200';
     }
 
     async function syncFromSheets(showFeedback = false) {
@@ -554,6 +595,40 @@
               notes: r.notes || '',
             };
           });
+        }
+
+        if (Array.isArray(data.wifiInspections)) {
+          const remoteWifi = data.wifiInspections.map((w, idx) => {
+            const iso = normalizeDateToIso(w.date);
+            const areaType = w.areaType || 'Public Area';
+            const computed = w.healthStatus
+              ? { status: w.healthStatus, badgeClass: getBadgeClassByHealth(w.healthStatus) }
+              : evaluateWifiHealth(w.rssi, w.snr, w.throughputMbps, areaType);
+
+            return {
+              id: Number(w.id) || (9000 + idx),
+              date: iso,
+              time: String(w.time || '08:00'),
+              areaType,
+              areaName: String(w.areaName || '-'),
+              clientsConnected: Number(w.clientsConnected) || 0,
+              rssi: String(w.rssi || '-'),
+              snr: w.snr !== undefined && w.snr !== null ? String(w.snr) : '',
+              throughputMbps: String(w.throughputMbps || '0'),
+              imageFileName: String(w.imageFileName || '-'),
+              imageDataUrl: '',
+              imageUrl: String(w.imageUrl || ''),
+              healthStatus: computed.status,
+              healthBadgeClass: computed.badgeClass,
+              pic: String(w.pic || '-'),
+              synced: true,
+            };
+          });
+
+          // Gabungkan data Google Sheets (terbaru di atas) dengan contoh lokal yang belum terhapus jika sheet masih kosong
+          if (remoteWifi.length > 0) {
+            state.wifiInspections = remoteWifi.reverse();
+          }
         }
 
         if (Array.isArray(data.users) && data.users.length > 0) {
@@ -598,16 +673,16 @@
         saveState();
         renderAll();
         setSyncDot('ready');
-        if (showFeedback) showToast('Data berhasil disinkronkan dari Google Sheets!');
+        if (showFeedback) showToast('Data & WiFi Report berhasil disinkronkan dari Google Sheets!');
       } catch (err) {
         console.error('Sync Sheets gagal:', err);
         setSyncDot('error');
-        if (showFeedback) showToast('Gagal sinkron ke Google Sheets. Cek URL & izin Web App.', 'error');
+        if (showFeedback) showToast('Gagal sinkron ke Google Sheets. Pastikan Code.gs sudah di-deploy ulang.', 'error');
       }
     }
 
     async function postToSheets(payload) {
-      if (!isSheetsConfigured()) return;
+      if (!isSheetsConfigured()) return { ok: false, localOnly: true };
       setSyncDot('syncing');
       try {
         const res = await fetch(SHEETS_API_URL, {
@@ -618,10 +693,12 @@
         const data = await res.json();
         if (!data.ok) throw new Error(data.error || 'Gagal menyimpan ke Sheets');
         setSyncDot('ready');
+        return data;
       } catch (err) {
         console.error('POST Sheets gagal:', err);
         setSyncDot('error');
         showToast('Tersimpan lokal, namun gagal kirim ke Google Sheets.', 'error');
+        return { ok: false, error: String(err) };
       }
     }
 
@@ -681,7 +758,7 @@
         toast.style.opacity = '0';
         toast.style.transform = 'translateY(8px)';
         setTimeout(() => toast.remove(), 200);
-      }, 2800);
+      }, 3000);
     }
 
     function openConfirmModal({ title, message, confirmText = 'Ya, Lanjutkan', onConfirm }) {
@@ -710,6 +787,21 @@
         close();
         if (typeof onConfirm === 'function') onConfirm();
       };
+    }
+
+    function openImagePreviewModal(title, srcUrl) {
+      const modal = document.getElementById('imagePreviewModal');
+      const titleEl = document.getElementById('imagePreviewTitle');
+      const imgEl = document.getElementById('imagePreviewSrc');
+      const linkEl = document.getElementById('imagePreviewLink');
+      if (!modal || !imgEl) return;
+
+      titleEl.textContent = title || 'AP Status Page';
+      imgEl.src = srcUrl;
+      linkEl.href = srcUrl;
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      lucide.createIcons();
     }
 
     // =========================================================================
@@ -1161,7 +1253,7 @@
     }
 
     // =========================================================================
-    // 6. MENU WIFI REPORT & WIFI FORM (TERPISAH)
+    // 6. MENU WIFI REPORT & WIFI FORM (TERINTEGRASI GOOGLE SHEETS + DRIVE)
     // =========================================================================
     function parseRssiNumber(val) {
       const cleaned = String(val ?? '').replace(/dbm/i, '').trim();
@@ -1229,12 +1321,16 @@
           <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
             <div>
               <h2 class="text-lg font-bold text-slate-900">WiFi Site Survey & AP Inspection Report (2026–2027)</h2>
-              <p class="text-xs text-slate-500">Rekap laporan harian & bulanan RSSI, SNR, client, throughput, dan bukti status AP.</p>
+              <p class="text-xs text-slate-500">Rekap laporan harian & bulanan RSSI, SNR, client, throughput, dan bukti AP Status Page dari Google Sheets.</p>
             </div>
             <div class="no-print flex flex-wrap items-center gap-2">
               <span class="rounded-full bg-sky-50 text-sky-700 border border-sky-200 px-3 py-1 text-xs font-semibold">
                 Total Log: ${state.wifiInspections.length} entri
               </span>
+              <button id="wfRefreshSheetsBtn" type="button" class="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition">
+                <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                <span>Muat dari Sheets</span>
+              </button>
               <button id="goToWifiFormBtn" type="button" class="inline-flex items-center gap-1.5 rounded-xl bg-sky-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-sky-700 transition">
                 <i data-lucide="clipboard-plus" class="w-3.5 h-3.5"></i>
                 <span>Buka WiFi Form</span>
@@ -1303,42 +1399,49 @@
                   <th class="px-3 py-2.5 text-right font-semibold">SNR</th>
                   <th class="px-3 py-2.5 text-right font-semibold">Throughput</th>
                   <th class="px-3 py-2.5 text-center font-semibold">Status</th>
+                  <th class="px-3 py-2.5 text-left font-semibold">Petugas</th>
                   <th class="px-3 py-2.5 text-center font-semibold">AP Status Img</th>
                   <th class="no-print px-3 py-2.5 text-right font-semibold">Aksi</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100 bg-white">
-                ${filtered.length ? filtered.map((row) => `
-                  <tr class="hover:bg-slate-50/70">
-                    <td class="px-3 py-2.5 tabular-nums whitespace-nowrap">${escapeHtml(row.date)} <span class="text-slate-500">${escapeHtml(row.time)}</span></td>
-                    <td class="px-3 py-2.5">
-                      <div class="font-semibold text-slate-900">${escapeHtml(row.areaName)}</div>
-                      <div class="text-[11px] text-slate-500">${escapeHtml(row.areaType)}</div>
-                    </td>
-                    <td class="px-3 py-2.5 text-right tabular-nums">${formatThousand(row.clientsConnected || 0)}</td>
-                    <td class="px-3 py-2.5 text-right font-mono text-xs tabular-nums">${escapeHtml(row.rssi)}</td>
-                    <td class="px-3 py-2.5 text-right tabular-nums">${row.snr !== '' ? `${escapeHtml(row.snr)} dB` : '-'}</td>
-                    <td class="px-3 py-2.5 text-right font-semibold text-sky-700 tabular-nums">${escapeHtml(row.throughputMbps)} Mbps</td>
-                    <td class="px-3 py-2.5 text-center">
-                      <span class="rounded-full border px-2.5 py-0.5 text-xs font-medium ${row.healthBadgeClass || 'bg-slate-100 text-slate-700 border-slate-200'}">
-                        ${escapeHtml(row.healthStatus || 'Tercatat')}
-                      </span>
-                    </td>
-                    <td class="px-3 py-2.5 text-center">
-                      ${row.imageDataUrl
-                        ? `<img src="${row.imageDataUrl}" alt="${escapeHtml(row.imageFileName || 'AP Status')}" class="h-10 w-14 object-cover rounded-lg border border-slate-200 mx-auto" />`
-                        : `<span class="text-xs text-slate-500">${escapeHtml(row.imageFileName || '-')}</span>`
-                      }
-                    </td>
-                    <td class="no-print px-3 py-2.5 text-right">
-                      <button type="button" data-delete-wifi-insp="${row.id}" title="Hapus log" class="rounded-lg p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition">
-                        <i data-lucide="trash-2" class="w-4 h-4"></i>
-                      </button>
-                    </td>
-                  </tr>
-                `).join('') : `
+                ${filtered.length ? filtered.map((row) => {
+                  const previewImg = row.imageUrl || row.imageDataUrl;
+                  return `
+                    <tr class="hover:bg-slate-50/70">
+                      <td class="px-3 py-2.5 tabular-nums whitespace-nowrap">${escapeHtml(row.date)} <span class="text-slate-500">${escapeHtml(row.time)}</span></td>
+                      <td class="px-3 py-2.5">
+                        <div class="font-semibold text-slate-900">${escapeHtml(row.areaName)}</div>
+                        <div class="text-[11px] text-slate-500">${escapeHtml(row.areaType)}</div>
+                      </td>
+                      <td class="px-3 py-2.5 text-right tabular-nums">${formatThousand(row.clientsConnected || 0)}</td>
+                      <td class="px-3 py-2.5 text-right font-mono text-xs tabular-nums">${escapeHtml(row.rssi)}</td>
+                      <td class="px-3 py-2.5 text-right tabular-nums">${row.snr !== '' ? `${escapeHtml(row.snr)} dB` : '-'}</td>
+                      <td class="px-3 py-2.5 text-right font-semibold text-sky-700 tabular-nums">${escapeHtml(row.throughputMbps)} Mbps</td>
+                      <td class="px-3 py-2.5 text-center">
+                        <span class="rounded-full border px-2.5 py-0.5 text-xs font-medium ${row.healthBadgeClass || 'bg-slate-100 text-slate-700 border-slate-200'}">
+                          ${escapeHtml(row.healthStatus || 'Tercatat')}
+                        </span>
+                      </td>
+                      <td class="px-3 py-2.5 text-xs text-slate-600 whitespace-nowrap">${escapeHtml(row.pic || '-')}</td>
+                      <td class="px-3 py-2.5 text-center">
+                        ${previewImg
+                          ? `<button type="button" data-preview-img="${escapeHtml(previewImg)}" data-preview-title="${escapeHtml(row.areaName + ' • ' + row.date + ' ' + row.time)}" class="group inline-flex flex-col items-center gap-1">
+                              <img src="${escapeHtml(previewImg)}" alt="${escapeHtml(row.imageFileName || 'AP Status')}" class="h-10 w-14 object-cover rounded-lg border border-slate-200 group-hover:ring-2 group-hover:ring-sky-400 transition" />
+                            </button>`
+                          : `<span class="text-xs text-slate-500">${escapeHtml(row.imageFileName || '-')}</span>`
+                        }
+                      </td>
+                      <td class="no-print px-3 py-2.5 text-right">
+                        <button type="button" data-delete-wifi-insp="${row.id}" title="Hapus log" class="rounded-lg p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition">
+                          <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        </button>
+                      </td>
+                    </tr>
+                  `;
+                }).join('') : `
                   <tr>
-                    <td colspan="9" class="px-4 py-8 text-center text-sm text-slate-500">
+                    <td colspan="10" class="px-4 py-8 text-center text-sm text-slate-500">
                       Belum ada data inspeksi WiFi untuk filter periode ini.
                     </td>
                   </tr>
@@ -1358,7 +1461,7 @@
           <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
             <div>
               <h2 class="text-lg font-bold text-slate-900">WiFi Site Survey & AP Inspection Form (2026–2027)</h2>
-              <p class="text-xs text-slate-500">Data yang disubmit di form ini akan otomatis masuk ke menu <strong>WiFi Report</strong>.</p>
+              <p class="text-xs text-slate-500">Data & bukti foto langsung tersimpan ke <strong>Google Sheets & Google Drive</strong> lalu tampil otomatis di <strong>WiFi Report</strong>.</p>
             </div>
             <div class="flex items-center gap-2">
               <span class="rounded-full bg-sky-50 text-sky-700 border border-sky-200 px-3 py-1 text-xs font-semibold">
@@ -1374,7 +1477,7 @@
           <form id="wifiInspectionForm" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             <div>
               <label for="wfDate" class="block text-xs font-semibold text-slate-700 mb-1">Date <span class="text-rose-600">*</span></label>
-              <input id="wfDate" type="date" required value="${escapeHtml(state.meta.tanggal || '2026-11-30')}" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-sky-500 focus:outline-none" />
+              <input id="wfDate" type="date" required value="${escapeHtml(state.meta.tanggal || TODAY_ISO)}" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-sky-500 focus:outline-none" />
             </div>
 
             <div>
@@ -1434,9 +1537,9 @@
 
             <div class="md:col-span-2 lg:col-span-3 flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
               <div class="flex flex-wrap items-center gap-2.5">
-                <button type="submit" class="inline-flex items-center gap-2 rounded-xl bg-sky-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-sky-700 transition">
+                <button id="wfSubmitBtn" type="submit" class="inline-flex items-center gap-2 rounded-xl bg-sky-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-sky-700 disabled:opacity-60 transition">
                   <i data-lucide="send" class="w-4 h-4"></i>
-                  <span>Submit ke WiFi Report</span>
+                  <span id="wfSubmitLabel">Submit ke Google Sheets & WiFi Report</span>
                 </button>
                 <button id="wfClearFormBtn" type="button" class="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 transition">
                   Clear form
@@ -1451,6 +1554,10 @@
 
     function bindWifiInspectionEvents() {
       pendingWifiImageData = '';
+
+      document.getElementById('wfRefreshSheetsBtn')?.addEventListener('click', () => {
+        syncFromSheets(true);
+      });
 
       document.getElementById('goToWifiFormBtn')?.addEventListener('click', () => {
         if (!canAccessMenu('wifi-form')) {
@@ -1470,6 +1577,15 @@
         state.activeTab = 'wifi';
         saveState();
         renderAll();
+      });
+
+      document.querySelectorAll('[data-preview-img]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          openImagePreviewModal(
+            btn.getAttribute('data-preview-title'),
+            btn.getAttribute('data-preview-img')
+          );
+        });
       });
 
       const imgInput = document.getElementById('wfApImage');
@@ -1497,8 +1613,10 @@
       });
 
       const form = document.getElementById('wifiInspectionForm');
-      form?.addEventListener('submit', (e) => {
+      form?.addEventListener('submit', async (e) => {
         e.preventDefault();
+        if (isSubmittingWifi) return;
+
         const date = document.getElementById('wfDate').value;
         const time = document.getElementById('wfTime').value;
         const areaType = document.querySelector('input[name="wfAreaType"]:checked')?.value || 'Public Area';
@@ -1518,9 +1636,38 @@
           return;
         }
 
+        isSubmittingWifi = true;
+        const submitBtn = document.getElementById('wfSubmitBtn');
+        const submitLabel = document.getElementById('wfSubmitLabel');
+        if (submitBtn) submitBtn.disabled = true;
+        if (submitLabel) submitLabel.textContent = 'Mengunggah ke Google Sheets & Drive...';
+
         const evalResult = evaluateWifiHealth(rssi, snr, throughputMbps, areaType);
+        const entryId = Date.now();
+        const picName = state.meta?.pengisi || '-';
+
+        // Kirim ke Google Sheets + Upload Gambar ke Google Drive
+        const apiRes = await postToSheets({
+          action: 'addWifi',
+          item: {
+            id: entryId,
+            date,
+            time,
+            areaType,
+            areaName,
+            clientsConnected: clientsConnected === '' ? 0 : parseInt(clientsConnected, 10),
+            rssi,
+            snr,
+            throughputMbps,
+            healthStatus: evalResult.status,
+            pic: picName,
+            imageFileName: file.name,
+            imageBase64: pendingWifiImageData,
+          },
+        });
+
         const entry = {
-          id: Date.now(),
+          id: entryId,
           date,
           time,
           areaType,
@@ -1530,21 +1677,30 @@
           snr,
           throughputMbps,
           imageFileName: file.name,
-          imageDataUrl: pendingWifiImageData,
+          imageDataUrl: apiRes?.imageUrl ? '' : pendingWifiImageData,
+          imageUrl: apiRes?.imageUrl || '',
           healthStatus: evalResult.status,
           healthBadgeClass: evalResult.badgeClass,
-          pic: state.meta?.pengisi || '-',
+          pic: picName,
+          synced: Boolean(apiRes?.ok),
         };
 
         state.wifiInspections.unshift(entry);
         wifiFilterDate = date;
         wifiFilterMonth = date.slice(0, 7);
+        isSubmittingWifi = false;
+
         if (canAccessMenu('wifi')) {
           state.activeTab = 'wifi';
         }
         saveState();
         renderAll();
-        showToast(`Inspeksi WiFi "${areaName}" tersimpan dan masuk ke WiFi Report (${evalResult.status}).`);
+
+        if (apiRes?.ok) {
+          showToast(`Data "${areaName}" tersimpan ke Google Sheets & tampil di WiFi Report!`);
+        } else {
+          showToast(`Data "${areaName}" tersimpan di WiFi Report (mode lokal).`, 'info');
+        }
       });
 
       document.getElementById('wfClearFormBtn')?.addEventListener('click', () => {
@@ -1584,7 +1740,7 @@
           showToast('Tidak ada data untuk di-export pada periode ini.', 'info');
           return;
         }
-        const header = ['Date', 'Time', 'AreaType', 'AreaName', 'ClientsConnected', 'RSSI', 'SNR_dB', 'Throughput_Mbps', 'Status', 'PIC', 'ImageFile'];
+        const header = ['Date', 'Time', 'AreaType', 'AreaName', 'ClientsConnected', 'RSSI', 'SNR_dB', 'Throughput_Mbps', 'Status', 'PIC', 'ImageFile', 'ImageURL'];
         const lines = [
           header.join(','),
           ...rows.map((r) => [
@@ -1599,9 +1755,11 @@
             `"${r.healthStatus}"`,
             `"${String(r.pic || '').replace(/"/g, '""')}"`,
             `"${String(r.imageFileName || '').replace(/"/g, '""')}"`,
+            `"${String(r.imageUrl || '').replace(/"/g, '""')}"`,
           ].join(',')),
         ];
-        const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+        const blob = new Blob([lines.join('
+')], { type: 'text/csv;charset=utf-8;' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         const periodTag = wifiReportMode === 'daily' ? wifiFilterDate : wifiFilterMonth;
@@ -1617,13 +1775,14 @@
           const id = Number(btn.getAttribute('data-delete-wifi-insp'));
           openConfirmModal({
             title: 'Hapus Log Inspeksi WiFi',
-            message: 'Hapus data inspeksi WiFi ini dari laporan?',
+            message: 'Hapus data inspeksi WiFi ini dari laporan & Google Sheets?',
             confirmText: 'Hapus',
-            onConfirm: () => {
+            onConfirm: async () => {
               state.wifiInspections = state.wifiInspections.filter((item) => item.id !== id);
               saveState();
               renderAll();
               showToast('Log inspeksi WiFi dihapus.', 'info');
+              await postToSheets({ action: 'deleteWifi', id });
             },
           });
         });
@@ -1652,14 +1811,14 @@
             <div class="mt-1 text-xs text-sky-700 font-medium">Aston Tanjungpinang</div>
           </div>
           <div class="bg-white rounded-2xl border border-slate-200 p-4">
-            <div class="text-xs font-semibold uppercase text-slate-500">Akun & Role Aktif</div>
-            <div class="mt-1 text-lg font-bold text-slate-900 truncate">${escapeHtml(activeUser?.name || state.meta.pengisi || 'Belum diatur')}</div>
-            <div class="mt-1 text-xs text-slate-500">Role: <strong>${escapeHtml(activeUser?.role || (state.users.length === 0 ? 'Admin (Awal)' : 'Staff'))}</strong></div>
+            <div class="text-xs font-semibold uppercase text-slate-500">Total Inspeksi WiFi</div>
+            <div class="mt-1 text-2xl font-bold text-slate-900 tabular-nums">${state.wifiInspections.length}</div>
+            <div class="mt-1 text-xs text-sky-700 font-medium">Tersinkron ke WiFi Report</div>
           </div>
           <div class="bg-white rounded-2xl border border-slate-200 p-4">
-            <div class="text-xs font-semibold uppercase text-slate-500">Menu Terbuka</div>
-            <div class="mt-1 text-2xl font-bold text-slate-900 tabular-nums">${allowedMenus.length} / ${NAV_ITEMS.length}</div>
-            <div class="mt-1 text-xs text-slate-500">Menu terkunci tampil abu-abu</div>
+            <div class="text-xs font-semibold uppercase text-slate-500">Akun & Menu Terbuka</div>
+            <div class="mt-1 text-lg font-bold text-slate-900 truncate">${escapeHtml(activeUser?.name || state.meta.pengisi || '-')}</div>
+            <div class="mt-1 text-xs text-slate-500">${allowedMenus.length} / ${NAV_ITEMS.length} menu aktif</div>
           </div>
         </section>
       `;
@@ -2139,7 +2298,7 @@
         renderAll();
       });
 
-      document.getElementById('saveUserPermBtn')?.addEventListener('click', () => {
+      document.getElementById('saveUserPermBtn')?.addEventListener('click', async () => {
         if (!isAdminUser()) return;
         const target = state.users.find((u) => u.id === selectedPermUserId);
         if (!target) return;
@@ -2149,6 +2308,11 @@
         saveState();
         renderAll();
         showToast(`Hak akses menu untuk ${target.name} disimpan.`);
+        await postToSheets({
+          action: 'updateUserMenus',
+          userId: target.id,
+          allowedMenus: target.allowedMenus.join(','),
+        });
       });
 
       document.querySelectorAll('[data-switch-user]').forEach((btn) => {
@@ -2270,6 +2434,19 @@
     function bindGlobalEvents() {
       document.getElementById('syncSheetsBtn')?.addEventListener('click', () => {
         syncFromSheets(true);
+      });
+
+      document.getElementById('closeImagePreviewBtn')?.addEventListener('click', () => {
+        const modal = document.getElementById('imagePreviewModal');
+        modal?.classList.add('hidden');
+        modal?.classList.remove('flex');
+      });
+
+      document.getElementById('imagePreviewModal')?.addEventListener('click', (e) => {
+        if (e.target.id === 'imagePreviewModal') {
+          e.target.classList.add('hidden');
+          e.target.classList.remove('flex');
+        }
       });
 
       document.getElementById('loginForm')?.addEventListener('submit', async (e) => {
