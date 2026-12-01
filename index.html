@@ -1,1 +1,2329 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IT Application • ASTON TANJUNGPINANG</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js CDN untuk grafik statistik -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- Lucide Icons CDN untuk ikon antarmuka -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Google Font: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
 
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          },
+          colors: {
+            navy: {
+              900: '#071726',
+              800: '#0b2238',
+              700: '#10314f',
+            },
+            brandBlue: '#0284c7',
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    .grid-canvas {
+      background-color: #f4f6f9;
+      background-image:
+        linear-gradient(to right, rgba(15, 23, 42, 0.045) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(15, 23, 42, 0.045) 1px, transparent 1px);
+      background-size: 24px 24px;
+    }
+
+    @media print {
+      .no-print {
+        display: none !important;
+      }
+      body {
+        background: #ffffff !important;
+      }
+      .grid-canvas {
+        background: #ffffff !important;
+      }
+      .print-shadow-none {
+        box-shadow: none !important;
+        border: 1px solid #cbd5e1 !important;
+      }
+    }
+  </style>
+</head>
+<body class="grid-canvas text-slate-800 antialiased selection:bg-sky-200 selection:text-sky-950">
+
+  <!-- Toast / Notifikasi Melayang -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none no-print"></div>
+
+  <!-- Modal Konfirmasi -->
+  <div id="modalBackdrop" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 p-4 no-print">
+    <div class="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl border border-slate-200">
+      <div class="flex items-start gap-3">
+        <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
+          <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h3 id="modalTitle" class="text-base font-semibold text-slate-900">Konfirmasi</h3>
+          <p id="modalMessage" class="mt-1 text-sm text-slate-600">Apakah Anda yakin?</p>
+        </div>
+      </div>
+      <div class="mt-6 flex justify-end gap-2">
+        <button id="modalCancelBtn" type="button" class="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 transition">
+          Batal
+        </button>
+        <button id="modalConfirmBtn" type="button" class="rounded-xl bg-navy-900 px-4 py-2 text-sm font-medium text-white hover:bg-navy-800 transition">
+          Ya, Lanjutkan
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Layar Login Saat Pengguna Keluar -->
+  <div id="loginScreen" class="hidden min-h-screen items-center justify-center p-4">
+    <div class="w-full max-w-md rounded-2xl bg-white border border-slate-200 shadow-lg p-6 space-y-5">
+      <div class="flex items-center gap-3 border-b border-slate-100 pb-4">
+        <div class="flex h-11 w-11 items-center justify-center rounded-xl bg-navy-900 text-sky-400">
+          <i data-lucide="terminal" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h1 class="text-lg font-bold text-slate-900">IT Application</h1>
+          <p class="text-[11px] font-semibold tracking-wider uppercase text-slate-500">ASTON TANJUNGPINANG • IT OPERATIONS</p>
+        </div>
+      </div>
+
+      <form id="loginForm" class="space-y-4">
+        <div>
+          <label for="loginUsername" class="block text-xs font-semibold text-slate-700 mb-1">Username</label>
+          <input id="loginUsername" type="text" required placeholder="Masukkan username akun" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-sky-500 focus:outline-none" />
+        </div>
+        <div>
+          <label for="loginPassword" class="block text-xs font-semibold text-slate-700 mb-1">Password</label>
+          <input id="loginPassword" type="password" required placeholder="Masukkan password" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-sky-500 focus:outline-none" />
+        </div>
+        <button type="submit" class="w-full rounded-xl bg-navy-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-navy-800 transition">
+          Masuk ke Aplikasi
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Wrapper Utama Aplikasi -->
+  <div id="appWrapper" class="min-h-screen flex flex-col lg:flex-row">
+
+    <!-- Sidebar Gelap Navigasi -->
+    <aside id="sidebar" class="no-print bg-navy-900 text-slate-300 w-full lg:w-60 shrink-0 flex flex-col justify-between transition-all duration-200 border-b lg:border-b-0 lg:border-r border-navy-800">
+      <div>
+        <div class="flex items-center justify-between px-4 pt-5 pb-3">
+          <span id="navHeading" class="text-[11px] font-semibold tracking-wider uppercase text-slate-400">
+            // NAVIGASI
+          </span>
+          <button id="mobileMenuBtn" type="button" class="lg:hidden rounded-lg p-1.5 text-slate-300 hover:bg-navy-800 hover:text-white" aria-label="Buka atau tutup menu">
+            <i data-lucide="menu" class="w-5 h-5"></i>
+          </button>
+        </div>
+
+        <nav id="navList" class="px-2.5 pb-3 space-y-1"></nav>
+      </div>
+
+      <div class="hidden lg:block p-2.5 border-t border-navy-800/80">
+        <button id="collapseBtn" type="button" class="w-full flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-300 hover:bg-navy-800 hover:text-white transition">
+          <i id="collapseIcon" data-lucide="chevron-left" class="w-4 h-4 shrink-0"></i>
+          <span id="collapseLabel" class="truncate">Ciutkan</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Area Konten Utama -->
+    <div class="flex-1 flex flex-col min-w-0">
+
+      <!-- Top Header Putih -->
+      <header class="no-print bg-white text-slate-900 px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/90">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-navy-900 text-sky-400">
+            <i data-lucide="terminal" class="w-5 h-5"></i>
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-2">
+              <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-900 truncate">
+                IT Application
+              </h1>
+              <span id="syncStatusDot" class="inline-block h-2.5 w-2.5 rounded-full bg-emerald-500 ring-4 ring-emerald-500/20" title="Siap"></span>
+            </div>
+            <p class="text-[11px] sm:text-xs font-medium tracking-widest uppercase text-slate-500 truncate">
+              ASTON TANJUNGPINANG • IT OPERATIONS
+            </p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button id="syncSheetsBtn" type="button" title="Sinkronkan data dengan Google Sheets" class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100 hover:text-slate-900 transition">
+            <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+            <span class="hidden sm:inline">Sync Sheets</span>
+          </button>
+          <button id="exportJsonBtn" type="button" title="Unduh backup data JSON" class="hidden sm:inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100 hover:text-slate-900 transition">
+            <i data-lucide="download" class="w-3.5 h-3.5"></i>
+            <span>Export JSON</span>
+          </button>
+          <button id="printReportBtn" type="button" title="Cetak atau simpan sebagai PDF" class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100 hover:text-slate-900 transition">
+            <i data-lucide="printer" class="w-3.5 h-3.5"></i>
+            <span class="hidden sm:inline">Print</span>
+          </button>
+          <button id="logoutBtn" type="button" class="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs sm:text-sm font-medium text-slate-800 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 transition">
+            <i data-lucide="power" class="w-4 h-4"></i>
+            <span>Keluar</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Konten Halaman Dinamis -->
+      <main class="flex-1 p-4 sm:p-6 max-w-6xl w-full mx-auto space-y-5">
+
+        <!-- Kartu Metadata Atas -->
+        <section aria-label="Informasi Laporan" class="bg-white rounded-2xl border border-slate-200/90 p-4 sm:p-5 print-shadow-none">
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-4">
+            <div class="rounded-xl border border-slate-200/90 bg-slate-50/50 px-4 py-3">
+              <div class="text-[11px] font-semibold tracking-wider uppercase text-slate-500">TANGGAL</div>
+              <div id="metaTanggal" class="mt-1 text-base sm:text-lg font-bold text-slate-900 tabular-nums">11/30/2026</div>
+            </div>
+
+            <div class="rounded-xl border border-slate-200/90 bg-slate-50/50 px-4 py-3">
+              <div class="text-[11px] font-semibold tracking-wider uppercase text-slate-500">PRA-ISI DARI</div>
+              <div id="metaPraIsiDari" class="mt-1 text-base sm:text-lg font-bold text-slate-900 tabular-nums">11/27/2026</div>
+            </div>
+
+            <div class="rounded-xl border border-slate-200/90 bg-slate-50/50 px-4 py-3 flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <div class="text-[11px] font-semibold tracking-wider uppercase text-slate-500">PENGISI</div>
+                <div id="metaPengisi" class="mt-1 text-base sm:text-lg font-bold text-slate-900 truncate">-</div>
+              </div>
+              <button id="editMetaBtn" type="button" title="Ubah nama pengisi atau tanggal" class="no-print shrink-0 rounded-lg p-2 text-slate-500 hover:bg-slate-200/70 hover:text-slate-800 transition">
+                <i data-lucide="pencil" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </div>
+
+          <div id="metaEditPanel" class="no-print hidden mt-4 pt-4 border-t border-slate-200 grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
+            <div>
+              <label for="inputMetaTanggal" class="block text-xs font-medium text-slate-600 mb-1">Tanggal Laporan</label>
+              <input id="inputMetaTanggal" type="date" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-sky-500 focus:outline-none" />
+            </div>
+            <div>
+              <label for="inputMetaPraIsi" class="block text-xs font-medium text-slate-600 mb-1">Pra-Isi Dari</label>
+              <input id="inputMetaPraIsi" type="date" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-sky-500 focus:outline-none" />
+            </div>
+            <div>
+              <label for="inputMetaPengisi" class="block text-xs font-medium text-slate-600 mb-1">Nama Pengisi</label>
+              <select id="inputMetaPengisi" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:border-sky-500 focus:outline-none"></select>
+            </div>
+            <div class="flex gap-2">
+              <button id="saveMetaBtn" type="button" class="flex-1 rounded-xl bg-sky-600 px-4 py-2 text-sm font-medium text-white hover:bg-sky-700 transition">Simpan</button>
+              <button id="cancelMetaBtn" type="button" class="rounded-xl border border-slate-300 px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 transition">Batal</button>
+            </div>
+          </div>
+        </section>
+
+        <div id="viewContainer" class="space-y-5"></div>
+      </main>
+
+      <footer class="no-print px-6 py-4 text-center sm:text-left text-xs text-slate-500 border-t border-slate-200/80 bg-white/60">
+        <div class="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
+          <span>Aston Tanjungpinang • IT Operations Report • Standar Operasional 2026–2027</span>
+          <button id="resetDemoBtn" type="button" class="text-rose-600 hover:underline font-medium">Reset ke Data Awal</button>
+        </div>
+      </footer>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. KONFIGURASI GOOGLE SHEETS, HAK AKSES MENU & DATA AWAL
+    // =========================================================================
+    const SHEETS_API_URL = 'https://script.google.com/macros/s/AKfycbxBMkoadudFDIHPFZ4jIFVQ-av96jOdtPzP5iC5eV0lypt8y5nD9Ut4nweKgAlM3z8n_g/exec';
+    const STORAGE_KEY = 'it_ops_report_v5_aston_tanjungpinang';
+
+    const NAV_ITEMS = [
+      { id: 'dashboard', label: 'Dashboard', icon: 'layout-grid' },
+      { id: 'daily', label: 'Daily', icon: 'server' },
+      { id: 'activity', label: 'Activity', icon: 'terminal' },
+      { id: 'wifi', label: 'Wifi', icon: 'wifi' },
+      { id: 'maintenance', label: 'Maintenance', icon: 'wrench' },
+      { id: 'local-user', label: 'Local User', icon: 'user-check' },
+      { id: 'inventory', label: 'Inventory', icon: 'cpu' },
+      { id: 'serah-terima', label: 'Serah Terima', icon: 'arrow-left-right' },
+    ];
+
+    const ALL_MENU_IDS = NAV_ITEMS.map((item) => item.id);
+
+    const DEFAULT_ROLE_PERMISSIONS = {
+      Admin: [...ALL_MENU_IDS],
+      Staff: ['dashboard', 'daily', 'activity', 'wifi', 'maintenance', 'inventory', 'serah-terima'],
+      'IT Trainee': ['dashboard', 'activity', 'wifi'],
+    };
+
+    const DEFAULT_STATE = {
+      activeTab: 'daily',
+      sidebarCollapsed: false,
+      isLoggedIn: true,
+      activeUserId: 1001,
+      rolePermissions: structuredClone(DEFAULT_ROLE_PERMISSIONS),
+      users: [
+        {
+          id: 1001,
+          name: 'Ian Avilino',
+          username: 'lan.avilino',
+          password: '',
+          passwordHash: 'd6ca9256430d5a2159f5abe9552d0371dfa15c680f349f3aab54ac147dc432b7',
+          role: 'Admin',
+          department: 'IT Operations',
+          status: 'Aktif',
+          allowedMenus: [...ALL_MENU_IDS],
+        },
+      ],
+      meta: {
+        tanggal: '2026-11-30',
+        praIsiDari: '2026-11-27',
+        pengisi: 'Ian Avilino',
+      },
+      dailyLogs: [
+        { id: 1, dateLabel: '4/11',  isoDate: '2026-11-04', uniqueClients: 1349, dataTransferredTb: 1.62, notes: 'Operasional Aston Tanjungpinang normal' },
+        { id: 2, dateLabel: '5/11',  isoDate: '2026-11-05', uniqueClients: 1368, dataTransferredTb: 1.47, notes: 'Bandwidth stabil, tidak ada gangguan' },
+        { id: 3, dateLabel: '6/11',  isoDate: '2026-11-06', uniqueClients: 1436, dataTransferredTb: 1.58, notes: 'Meeting room & banquet berjalan lancar' },
+        { id: 4, dateLabel: '9/11',  isoDate: '2026-11-09', uniqueClients: 1376, dataTransferredTb: 1.74, notes: 'Backup harian PMS & database tuntas' },
+        { id: 5, dateLabel: '11/11', isoDate: '2026-11-11', uniqueClients: 1400, dataTransferredTb: 1.54, notes: 'Pengecekan UPS & suhu server room' },
+        { id: 6, dateLabel: '12/11', isoDate: '2026-11-12', uniqueClients: 1362, dataTransferredTb: 1.66, notes: 'Traffic tamu normal' },
+        { id: 7, dateLabel: '13/11', isoDate: '2026-11-13', uniqueClients: 1410, dataTransferredTb: 1.56, notes: 'Akhir pekan aman, jaringan optimal' },
+        { id: 8, dateLabel: '16/11', isoDate: '2026-11-16', uniqueClients: 1143, dataTransferredTb: 1.24, notes: 'Traffic pagi cenderung landai' },
+        { id: 9, dateLabel: '17/11', isoDate: '2026-11-17', uniqueClients: 1211, dataTransferredTb: 1.32, notes: 'Update endpoint security workstation' },
+        { id: 10, dateLabel: '19/11', isoDate: '2026-11-19', uniqueClients: 1402, dataTransferredTb: 1.45, notes: 'Kegiatan seminar instansi di hotel' },
+        { id: 11, dateLabel: '21/11', isoDate: '2026-11-21', uniqueClients: 1392, dataTransferredTb: 1.66, notes: 'Lonjakan transfer data malam hari' },
+        { id: 12, dateLabel: '23/11', isoDate: '2026-11-23', uniqueClients: 1238, dataTransferredTb: 1.42, notes: 'Monitoring AP lobby & restoran' },
+        { id: 13, dateLabel: '26/11', isoDate: '2026-11-26', uniqueClients: 1666, dataTransferredTb: 1.72, notes: 'Puncak unique client periode ini' },
+        { id: 14, dateLabel: '27/11', isoDate: '2026-11-27', uniqueClients: 1528, dataTransferredTb: 1.37, notes: 'Pra-isi laporan jelang akhir bulan' },
+      ],
+      wifiInspections: [
+        {
+          id: 901,
+          date: '2026-11-30',
+          time: '08:18',
+          areaType: 'Public Area',
+          areaName: 'Lobby Utama',
+          clientsConnected: 34,
+          rssi: '-49dBm',
+          snr: '29',
+          throughputMbps: '265',
+          imageFileName: 'ap-lobby-status.png',
+          imageDataUrl: '',
+          healthStatus: 'Optimal',
+          healthBadgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+          pic: '',
+        },
+        {
+          id: 902,
+          date: '2026-11-27',
+          time: '10:30',
+          areaType: 'Rooms',
+          areaName: 'Room 508',
+          clientsConnected: 4,
+          rssi: '-56dBm',
+          snr: '26',
+          throughputMbps: '140',
+          imageFileName: 'ap-rm508-status.png',
+          imageDataUrl: '',
+          healthStatus: 'Optimal',
+          healthBadgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+          pic: '',
+        },
+      ],
+      activities: [
+        { id: 101, time: '27/11 14:20', category: 'Network', title: 'Cek latency ISP utama & link backup Tanjungpinang', status: 'Selesai', pic: '-' },
+        { id: 102, time: '27/11 10:05', category: 'Server', title: 'Verifikasi backup VM & PMS harian', status: 'Selesai', pic: '-' },
+      ],
+      maintenances: [
+        { id: 301, date: '2026-11-25', asset: 'Core Switch & Rack Server Lt. 1', type: 'Preventive', status: 'Selesai', notes: 'Pembersihan debu & kerapian kabel' },
+      ],
+      inventories: [
+        { id: 501, code: 'INV-TPI-PC01', name: 'Lenovo ThinkCentre M75q', category: 'PC / Desktop', location: 'Front Office', condition: 'Baik' },
+        { id: 502, code: 'INV-TPI-AP12', name: 'Ruijie Reyee RG-AP820-L', category: 'Access Point', location: 'Lantai 5', condition: 'Perlu Cek' },
+      ],
+      handovers: [
+        { id: 601, date: '2026-11-27', fromShift: 'Shift Pagi (07:00-15:00)', toShift: 'Shift Sore (15:00-23:00)', officer: '-', summary: 'Server aman, 1.528 unique client, lanjut pantau operasional sore.' },
+      ],
+    };
+
+    let clientChartInstance = null;
+    let transferChartInstance = null;
+    let showClientTable = false;
+    let showTransferTable = false;
+
+    let wifiReportMode = 'daily';
+    let wifiFilterDate = '2026-11-30';
+    let wifiFilterMonth = '2026-11';
+    let wifiFilterAreaType = 'ALL';
+    let pendingWifiImageData = '';
+    let selectedPermUserId = null;
+
+    function normalizeMenusList(menus, role) {
+      if (Array.isArray(menus)) {
+        const clean = menus.filter((m) => ALL_MENU_IDS.includes(m));
+        if (role === 'Admin' && !clean.includes('local-user')) clean.push('local-user');
+        return clean;
+      }
+      return [...(DEFAULT_ROLE_PERMISSIONS[role] || DEFAULT_ROLE_PERMISSIONS.Staff)];
+    }
+
+    function normalizeStateShape(rawObj) {
+      const mergedRolePerms = {
+        Admin: [...ALL_MENU_IDS],
+        Staff: normalizeMenusList(rawObj?.rolePermissions?.Staff, 'Staff'),
+        'IT Trainee': normalizeMenusList(rawObj?.rolePermissions?.['IT Trainee'], 'IT Trainee'),
+      };
+
+      const rawUsers = Array.isArray(rawObj?.users) ? rawObj.users : [];
+      const mergedUsers = rawUsers.map((u) => {
+        const role = u.role || 'Staff';
+        const fallbackRoleMenus = role === 'Admin'
+          ? [...ALL_MENU_IDS]
+          : [...(mergedRolePerms[role] || DEFAULT_ROLE_PERMISSIONS.Staff)];
+        const allowedMenus = Array.isArray(u.allowedMenus)
+          ? normalizeMenusList(u.allowedMenus, role)
+          : fallbackRoleMenus;
+
+        return {
+          ...u,
+          role,
+          allowedMenus,
+        };
+      });
+
+      const validActiveUser = mergedUsers.some((u) => u.id === rawObj?.activeUserId)
+        ? rawObj.activeUserId
+        : (mergedUsers[0]?.id ?? null);
+
+      const isLoggedIn = mergedUsers.length === 0 ? true : Boolean(rawObj?.isLoggedIn ?? true);
+
+      return {
+        ...structuredClone(DEFAULT_STATE),
+        ...rawObj,
+        rolePermissions: mergedRolePerms,
+        users: mergedUsers,
+        activeUserId: validActiveUser,
+        isLoggedIn,
+        meta: { ...DEFAULT_STATE.meta, ...(rawObj?.meta || {}) },
+        dailyLogs: Array.isArray(rawObj?.dailyLogs) ? rawObj.dailyLogs : structuredClone(DEFAULT_STATE.dailyLogs),
+        wifiInspections: Array.isArray(rawObj?.wifiInspections) ? rawObj.wifiInspections : structuredClone(DEFAULT_STATE.wifiInspections),
+        activities: Array.isArray(rawObj?.activities) ? rawObj.activities : structuredClone(DEFAULT_STATE.activities),
+        maintenances: Array.isArray(rawObj?.maintenances) ? rawObj.maintenances : structuredClone(DEFAULT_STATE.maintenances),
+        inventories: Array.isArray(rawObj?.inventories) ? rawObj.inventories : structuredClone(DEFAULT_STATE.inventories),
+        handovers: Array.isArray(rawObj?.handovers) ? rawObj.handovers : structuredClone(DEFAULT_STATE.handovers),
+      };
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return structuredClone(DEFAULT_STATE);
+        return normalizeStateShape(JSON.parse(raw));
+      } catch (err) {
+        console.error('Gagal membaca localStorage:', err);
+        return structuredClone(DEFAULT_STATE);
+      }
+    }
+
+    let state = loadState();
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (err) {
+        console.error('Gagal menyimpan ke localStorage:', err);
+        showToast('Penyimpanan browser penuh (misalnya karena ukuran gambar). Coba hapus log lama atau pakai gambar < 500 KB.', 'error');
+      }
+    }
+
+    function getActiveUser() {
+      return state.users.find((u) => u.id === state.activeUserId) || null;
+    }
+
+    function isAdminUser(user = getActiveUser()) {
+      if (!user) return state.users.length === 0;
+      return user.role === 'Admin';
+    }
+
+    function getUserAllowedMenus(user = getActiveUser()) {
+      if (!user) return [...ALL_MENU_IDS];
+      if (user.role === 'Admin') return [...ALL_MENU_IDS];
+      if (Array.isArray(user.allowedMenus)) {
+        return user.allowedMenus.filter((m) => ALL_MENU_IDS.includes(m));
+      }
+      return [...(state.rolePermissions?.[user.role] || DEFAULT_ROLE_PERMISSIONS.Staff)];
+    }
+
+    function canAccessMenu(menuId, user = getActiveUser()) {
+      return getUserAllowedMenus(user).includes(menuId);
+    }
+
+    function ensureAccessibleActiveTab() {
+      const allowed = getUserAllowedMenus();
+      if (!allowed.includes(state.activeTab)) {
+        state.activeTab = allowed[0] || 'dashboard';
+      }
+    }
+
+    // =========================================================================
+    // 2. HASH PASSWORD & KONEKSI GOOGLE SHEETS
+    // =========================================================================
+    async function sha256(text) {
+      const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+      return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    function isSheetsConfigured() {
+      return Boolean(SHEETS_API_URL) && !SHEETS_API_URL.includes('TEMPEL_WEB_APP_URL_ANDA_DI_SINI');
+    }
+
+    function setSyncDot(status) {
+      const dot = document.getElementById('syncStatusDot');
+      if (!dot) return;
+      if (status === 'syncing') {
+        dot.className = 'inline-block h-2.5 w-2.5 rounded-full bg-amber-400 ring-4 ring-amber-400/20 animate-pulse';
+        dot.title = 'Menyinkronkan ke Google Sheets...';
+      } else if (status === 'error') {
+        dot.className = 'inline-block h-2.5 w-2.5 rounded-full bg-rose-500 ring-4 ring-rose-500/20';
+        dot.title = 'Gagal terhubung ke Google Sheets (menggunakan cache lokal)';
+      } else {
+        dot.className = 'inline-block h-2.5 w-2.5 rounded-full bg-emerald-500 ring-4 ring-emerald-500/20';
+        dot.title = isSheetsConfigured() ? 'Terhubung ke Google Sheets' : 'Mode Lokal (localStorage)';
+      }
+    }
+
+    function normalizeDateToIso(str) {
+      if (!str) return '2026-11-30';
+      if (/^\d{4}-\d{2}-\d{2}$/.test(str)) return str;
+      const parts = String(str).split('/');
+      if (parts.length === 3) {
+        const m = String(parts[0]).padStart(2, '0');
+        const d = String(parts[1]).padStart(2, '0');
+        const y = parts[2];
+        return `${y}-${m}-${d}`;
+      }
+      return String(str);
+    }
+
+    async function syncFromSheets(showFeedback = false) {
+      if (!isSheetsConfigured()) {
+        setSyncDot('ready');
+        if (showFeedback) showToast('SHEETS_API_URL belum diisi. Data berjalan di localStorage.', 'info');
+        return;
+      }
+
+      setSyncDot('syncing');
+      try {
+        const res = await fetch(`${SHEETS_API_URL}?action=all`);
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error || 'Respon Sheets tidak valid');
+
+        if (data.meta) {
+          state.meta = {
+            tanggal: normalizeDateToIso(data.meta.tanggal),
+            praIsiDari: normalizeDateToIso(data.meta.praIsiDari),
+            pengisi: data.meta.pengisi || state.meta.pengisi,
+          };
+        }
+
+        if (Array.isArray(data.dailyReports) && data.dailyReports.length > 0) {
+          state.dailyLogs = data.dailyReports.map((r, idx) => {
+            const iso = normalizeDateToIso(r.date);
+            return {
+              id: Number(r.id) || idx + 1,
+              dateLabel: formatShortSlashDate(iso),
+              isoDate: iso,
+              uniqueClients: Number(r.uniqueClient) || 0,
+              dataTransferredTb: Number(r.dataTb) || 0,
+              notes: r.notes || '',
+            };
+          });
+        }
+
+        if (Array.isArray(data.users) && data.users.length > 0) {
+          const syncedUsers = data.users.map((u, idx) => {
+            const existing = state.users.find(
+              (localU) => localU.username.toLowerCase() === String(u.username || '').toLowerCase()
+            );
+            const role = u.role || existing?.role || 'Staff';
+            const parsedMenus = Array.isArray(u.allowedMenus)
+              ? u.allowedMenus
+              : (typeof u.allowed_menus === 'string' && u.allowed_menus.trim()
+                ? u.allowed_menus.split(',').map((s) => s.trim())
+                : existing?.allowedMenus || state.rolePermissions?.[role] || DEFAULT_ROLE_PERMISSIONS.Staff);
+
+            const sheetHash = String(u.passwordHash || u.password_hash || '').trim();
+            const preservedHash = sheetHash || existing?.passwordHash || '';
+
+            return {
+              id: Number(u.id) || existing?.id || idx + 1,
+              name: u.name || existing?.name || u.username,
+              username: u.username,
+              password: existing?.password || '',
+              passwordHash: preservedHash,
+              role,
+              department: u.dept || existing?.department || 'IT Operations',
+              status: 'Aktif',
+              allowedMenus: normalizeMenusList(parsedMenus, role),
+            };
+          });
+
+          // Pertahankan akun lokal yang belum masuk ke Google Sheets
+          const localOnlyUsers = state.users.filter(
+            (localU) => !syncedUsers.some((sU) => sU.username.toLowerCase() === localU.username.toLowerCase())
+          );
+
+          state.users = [...syncedUsers, ...localOnlyUsers];
+          if (!state.users.some((u) => u.id === state.activeUserId)) {
+            state.activeUserId = state.users[0]?.id ?? null;
+          }
+        }
+
+        ensureAccessibleActiveTab();
+        saveState();
+        renderAll();
+        setSyncDot('ready');
+        if (showFeedback) showToast('Data berhasil disinkronkan dari Google Sheets!');
+      } catch (err) {
+        console.error('Sync Sheets gagal:', err);
+        setSyncDot('error');
+        if (showFeedback) showToast('Gagal sinkron ke Google Sheets. Cek URL & izin Web App.', 'error');
+      }
+    }
+
+    async function postToSheets(payload) {
+      if (!isSheetsConfigured()) return;
+      setSyncDot('syncing');
+      try {
+        const res = await fetch(SHEETS_API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error || 'Gagal menyimpan ke Sheets');
+        setSyncDot('ready');
+      } catch (err) {
+        console.error('POST Sheets gagal:', err);
+        setSyncDot('error');
+        showToast('Tersimpan lokal, namun gagal kirim ke Google Sheets.', 'error');
+      }
+    }
+
+    // =========================================================================
+    // 3. UTILITAS FORMAT & NOTIFIKASI
+    // =========================================================================
+    function formatSlashDate(isoStr) {
+      if (!isoStr) return '-';
+      const parts = String(isoStr).split('-');
+      if (parts.length !== 3) return String(isoStr);
+      return `${Number(parts[1])}/${Number(parts[2])}/${parts[0]}`;
+    }
+
+    function formatShortSlashDate(isoStr) {
+      if (!isoStr) return '';
+      const parts = String(isoStr).split('-');
+      if (parts.length !== 3) return String(isoStr);
+      return `${Number(parts[2])}/${Number(parts[1])}`;
+    }
+
+    function formatThousand(num) {
+      return Number(num || 0).toLocaleString('id-ID');
+    }
+
+    function formatDecimalComma(num, decimals = 2) {
+      return Number(num || 0).toFixed(decimals).replace('.', ',');
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toastContainer');
+      if (!container) return;
+
+      const palette = {
+        success: 'bg-navy-900 text-white border-emerald-500/50',
+        error: 'bg-rose-700 text-white border-rose-400',
+        info: 'bg-navy-800 text-white border-sky-400/50',
+      };
+
+      const toast = document.createElement('div');
+      toast.className = `pointer-events-auto flex items-center gap-2.5 rounded-xl border px-4 py-3 text-sm font-medium shadow-lg transition-all duration-200 ${palette[type] || palette.info}`;
+      toast.innerHTML = `
+        <i data-lucide="${type === 'error' ? 'x-circle' : 'check-circle-2'}" class="w-4 h-4 shrink-0 ${type === 'error' ? 'text-rose-200' : 'text-emerald-400'}"></i>
+        <span>${escapeHtml(message)}</span>
+      `;
+      container.appendChild(toast);
+      lucide.createIcons();
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(8px)';
+        setTimeout(() => toast.remove(), 200);
+      }, 2800);
+    }
+
+    function openConfirmModal({ title, message, confirmText = 'Ya, Lanjutkan', onConfirm }) {
+      const backdrop = document.getElementById('modalBackdrop');
+      const titleEl = document.getElementById('modalTitle');
+      const msgEl = document.getElementById('modalMessage');
+      const confirmBtn = document.getElementById('modalConfirmBtn');
+      const cancelBtn = document.getElementById('modalCancelBtn');
+
+      titleEl.textContent = title;
+      msgEl.textContent = message;
+      confirmBtn.textContent = confirmText;
+
+      backdrop.classList.remove('hidden');
+      backdrop.classList.add('flex');
+
+      const close = () => {
+        backdrop.classList.add('hidden');
+        backdrop.classList.remove('flex');
+        confirmBtn.onclick = null;
+        cancelBtn.onclick = null;
+      };
+
+      cancelBtn.onclick = close;
+      confirmBtn.onclick = () => {
+        close();
+        if (typeof onConfirm === 'function') onConfirm();
+      };
+    }
+
+    // =========================================================================
+    // 4. RENDER SIDEBAR (GREY / NON-AKTIF JIKA HAK AKSES TIDAK DIBUKA) & METADATA
+    // =========================================================================
+    function renderAuthVisibility() {
+      const loginScreen = document.getElementById('loginScreen');
+      const appWrapper = document.getElementById('appWrapper');
+      if (!loginScreen || !appWrapper) return;
+
+      if (state.isLoggedIn) {
+        loginScreen.classList.add('hidden');
+        loginScreen.classList.remove('flex');
+        appWrapper.classList.remove('hidden');
+      } else {
+        appWrapper.classList.add('hidden');
+        loginScreen.classList.remove('hidden');
+        loginScreen.classList.add('flex');
+      }
+    }
+
+    function renderSidebar() {
+      const navList = document.getElementById('navList');
+      const sidebar = document.getElementById('sidebar');
+      const navHeading = document.getElementById('navHeading');
+      const collapseLabel = document.getElementById('collapseLabel');
+      const collapseIcon = document.getElementById('collapseIcon');
+      const allowedMenus = getUserAllowedMenus();
+
+      if (state.sidebarCollapsed) {
+        sidebar.classList.remove('lg:w-60');
+        sidebar.classList.add('lg:w-20');
+        navHeading.classList.add('lg:hidden');
+        collapseLabel.classList.add('lg:hidden');
+        collapseIcon.setAttribute('data-lucide', 'chevron-right');
+      } else {
+        sidebar.classList.remove('lg:w-20');
+        sidebar.classList.add('lg:w-60');
+        navHeading.classList.remove('lg:hidden');
+        collapseLabel.classList.remove('lg:hidden');
+        collapseIcon.setAttribute('data-lucide', 'chevron-left');
+      }
+
+      navList.innerHTML = NAV_ITEMS.map((item) => {
+        const isAllowed = allowedMenus.includes(item.id);
+        const isActive = isAllowed && state.activeTab === item.id;
+
+        if (!isAllowed) {
+          return `
+            <button
+              type="button"
+              disabled
+              aria-disabled="true"
+              title="${item.label} • Akses dikunci oleh Admin"
+              class="w-full flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-sm font-medium bg-slate-800/45 text-slate-500/75 border border-slate-700/40 opacity-60 cursor-not-allowed select-none ${state.sidebarCollapsed ? 'lg:justify-center lg:px-2' : ''}"
+            >
+              <span class="flex items-center gap-3 min-w-0">
+                <i data-lucide="${item.icon}" class="w-4 h-4 shrink-0 text-slate-500/70"></i>
+                <span class="truncate ${state.sidebarCollapsed ? 'lg:hidden' : ''}">${item.label}</span>
+              </span>
+              <i data-lucide="lock" class="w-3.5 h-3.5 shrink-0 text-slate-500/70 ${state.sidebarCollapsed ? 'lg:hidden' : ''}"></i>
+            </button>
+          `;
+        }
+
+        return `
+          <button
+            type="button"
+            data-nav="${item.id}"
+            title="${item.label}"
+            class="w-full flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${
+              isActive
+                ? 'bg-navy-800 text-white border border-sky-500/35'
+                : 'text-slate-300 hover:bg-navy-800/70 hover:text-white border border-transparent'
+            } ${state.sidebarCollapsed ? 'lg:justify-center lg:px-2' : ''}"
+          >
+            <i data-lucide="${item.icon}" class="w-4 h-4 shrink-0 ${isActive ? 'text-sky-400' : 'text-slate-400'}"></i>
+            <span class="truncate ${state.sidebarCollapsed ? 'lg:hidden' : ''}">${item.label}</span>
+          </button>
+        `;
+      }).join('');
+
+      navList.querySelectorAll('[data-nav]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const targetId = btn.getAttribute('data-nav');
+          if (!canAccessMenu(targetId)) {
+            showToast('Menu ini tidak diizinkan untuk akun Anda.', 'error');
+            return;
+          }
+          state.activeTab = targetId;
+          saveState();
+          renderAll();
+        });
+      });
+
+      lucide.createIcons();
+    }
+
+    function renderMetadata() {
+      const activeUser = getActiveUser();
+      document.getElementById('metaTanggal').textContent = formatSlashDate(state.meta.tanggal);
+      document.getElementById('metaPraIsiDari').textContent = formatSlashDate(state.meta.praIsiDari);
+      document.getElementById('metaPengisi').textContent = state.meta.pengisi || activeUser?.name || '-';
+
+      document.getElementById('inputMetaTanggal').value = state.meta.tanggal || '';
+      document.getElementById('inputMetaPraIsi').value = state.meta.praIsiDari || '';
+
+      const pengisiSelect = document.getElementById('inputMetaPengisi');
+      if (state.users.length > 0) {
+        pengisiSelect.innerHTML = state.users.map((u) => {
+          const selected = u.name === state.meta.pengisi ? 'selected' : '';
+          return `<option value="${escapeHtml(u.name)}" ${selected}>${escapeHtml(u.name)} (${escapeHtml(u.role)})</option>`;
+        }).join('');
+      } else {
+        const currentVal = state.meta.pengisi || '';
+        pengisiSelect.innerHTML = `<option value="${escapeHtml(currentVal)}" selected>${escapeHtml(currentVal || 'Belum ada user terdaftar')}</option>`;
+      }
+    }
+
+    function getLast14DailyLogs() {
+      return state.dailyLogs.slice(-14);
+    }
+
+    // =========================================================================
+    // 5. MENU DAILY (GRAFIK 14 ISIAN TERAKHIR)
+    // =========================================================================
+    function renderDailyView() {
+      const last14 = getLast14DailyLogs();
+
+      return `
+        <section class="no-print bg-white rounded-2xl border border-slate-200/90 p-4 sm:p-5 print-shadow-none">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">Input Data Harian Baru</h2>
+              <p class="text-xs text-slate-500">Menambah data harian akan memperbarui grafik dan mengirim ke Google Sheets.</p>
+            </div>
+            <span class="inline-flex items-center gap-1.5 rounded-full bg-sky-50 px-3 py-1 text-xs font-medium text-sky-700 border border-sky-200">
+              <i data-lucide="database" class="w-3.5 h-3.5"></i>
+              Total tersimpan: ${state.dailyLogs.length} hari
+            </span>
+          </div>
+
+          <form id="dailyForm" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
+            <div>
+              <label for="dailyDate" class="block text-xs font-semibold text-slate-700 mb-1">Tanggal</label>
+              <input id="dailyDate" type="date" required value="${escapeHtml(state.meta.tanggal)}" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-sky-500 focus:outline-none" />
+            </div>
+            <div>
+              <label for="dailyClients" class="block text-xs font-semibold text-slate-700 mb-1">Total Unique Client</label>
+              <input id="dailyClients" type="number" min="0" step="1" required placeholder="Contoh: 1540" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-sky-500 focus:outline-none" />
+            </div>
+            <div>
+              <label for="dailyTransfer" class="block text-xs font-semibold text-slate-700 mb-1">Data Transferred (TB)</label>
+              <input id="dailyTransfer" type="number" min="0" step="0.01" required placeholder="Contoh: 1.65" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-sky-500 focus:outline-none" />
+            </div>
+            <div>
+              <label for="dailyNotes" class="block text-xs font-semibold text-slate-700 mb-1">Catatan Singkat</label>
+              <input id="dailyNotes" type="text" placeholder="Kondisi jaringan / server" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-sky-500 focus:outline-none" />
+            </div>
+            <button type="submit" class="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-sky-600 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-700 transition">
+              <i data-lucide="plus-circle" class="w-4 h-4"></i>
+              <span>Tambah Data</span>
+            </button>
+          </form>
+        </section>
+
+        <section class="bg-white rounded-2xl border border-slate-200/90 p-5 sm:p-6 print-shadow-none">
+          <div class="flex flex-wrap items-start justify-between gap-2 mb-4">
+            <div>
+              <h2 class="text-lg sm:text-xl font-bold text-slate-900">Total Unique Client</h2>
+              <p class="text-sm text-slate-500">${last14.length} isian terakhir</p>
+            </div>
+            <div class="text-right">
+              <span class="text-xs text-slate-400 block">Terakhir (${escapeHtml(last14[last14.length - 1]?.dateLabel || '-')})</span>
+              <span class="text-base font-bold text-sky-700 tabular-nums">${formatThousand(last14[last14.length - 1]?.uniqueClients || 0)}</span>
+            </div>
+          </div>
+
+          <div class="relative h-64 sm:h-72 w-full">
+            <canvas id="clientChartCanvas"></canvas>
+          </div>
+
+          <div class="mt-4 pt-2">
+            <button id="toggleClientTableBtn" type="button" class="no-print inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 transition">
+              <i data-lucide="${showClientTable ? 'chevron-down' : 'chevron-right'}" class="w-3.5 h-3.5 text-slate-400"></i>
+              <span>${showClientTable ? 'Sembunyikan tabel' : 'Lihat tabel'}</span>
+            </button>
+
+            <div id="clientTableWrapper" class="${showClientTable ? 'block' : 'hidden'} mt-3 overflow-x-auto rounded-xl border border-slate-200">
+              <table class="min-w-full divide-y divide-slate-200 text-xs sm:text-sm">
+                <thead class="bg-slate-50 text-slate-600">
+                  <tr>
+                    <th class="px-3 py-2 text-left font-semibold">Tanggal</th>
+                    <th class="px-3 py-2 text-right font-semibold">Unique Client</th>
+                    <th class="px-3 py-2 text-left font-semibold">Catatan</th>
+                    <th class="no-print px-3 py-2 text-center font-semibold">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 bg-white">
+                  ${last14.map((row) => `
+                    <tr class="hover:bg-slate-50/70">
+                      <td class="px-3 py-2 font-medium text-slate-800 tabular-nums">${escapeHtml(row.dateLabel)}</td>
+                      <td class="px-3 py-2 text-right font-semibold text-sky-700 tabular-nums">${formatThousand(row.uniqueClients)}</td>
+                      <td class="px-3 py-2 text-slate-600">${escapeHtml(row.notes || '-')}</td>
+                      <td class="no-print px-3 py-2 text-center">
+                        <button type="button" data-delete-daily="${row.id}" title="Hapus data ini" class="rounded-lg p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition">
+                          <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        </button>
+                      </td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <section class="bg-white rounded-2xl border border-slate-200/90 p-5 sm:p-6 print-shadow-none">
+          <div class="flex flex-wrap items-start justify-between gap-2 mb-4">
+            <div>
+              <h2 class="text-lg sm:text-xl font-bold text-slate-900">Total Data Transferred (TB)</h2>
+              <p class="text-sm text-slate-500">${last14.length} isian terakhir</p>
+            </div>
+            <div class="text-right">
+              <span class="text-xs text-slate-400 block">Terakhir (${escapeHtml(last14[last14.length - 1]?.dateLabel || '-')})</span>
+              <span class="text-base font-bold text-sky-700 tabular-nums">${formatDecimalComma(last14[last14.length - 1]?.dataTransferredTb || 0)} TB</span>
+            </div>
+          </div>
+
+          <div class="relative h-64 sm:h-72 w-full">
+            <canvas id="transferChartCanvas"></canvas>
+          </div>
+
+          <div class="mt-4 pt-2">
+            <button id="toggleTransferTableBtn" type="button" class="no-print inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 transition">
+              <i data-lucide="${showTransferTable ? 'chevron-down' : 'chevron-right'}" class="w-3.5 h-3.5 text-slate-400"></i>
+              <span>${showTransferTable ? 'Sembunyikan tabel' : 'Lihat tabel'}</span>
+            </button>
+
+            <div id="transferTableWrapper" class="${showTransferTable ? 'block' : 'hidden'} mt-3 overflow-x-auto rounded-xl border border-slate-200">
+              <table class="min-w-full divide-y divide-slate-200 text-xs sm:text-sm">
+                <thead class="bg-slate-50 text-slate-600">
+                  <tr>
+                    <th class="px-3 py-2 text-left font-semibold">Tanggal</th>
+                    <th class="px-3 py-2 text-right font-semibold">Data Transferred (TB)</th>
+                    <th class="px-3 py-2 text-left font-semibold">Catatan</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 bg-white">
+                  ${last14.map((row) => `
+                    <tr class="hover:bg-slate-50/70">
+                      <td class="px-3 py-2 font-medium text-slate-800 tabular-nums">${escapeHtml(row.dateLabel)}</td>
+                      <td class="px-3 py-2 text-right font-semibold text-sky-700 tabular-nums">${formatDecimalComma(row.dataTransferredTb)} TB</td>
+                      <td class="px-3 py-2 text-slate-600">${escapeHtml(row.notes || '-')}</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      `;
+    }
+
+    const barValueLabelsPlugin = {
+      id: 'barValueLabels',
+      afterDatasetsDraw(chart) {
+        const { ctx, data } = chart;
+        ctx.save();
+        ctx.font = '600 11px Inter, sans-serif';
+        ctx.fillStyle = '#0f172a';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'bottom';
+
+        data.datasets.forEach((dataset, datasetIndex) => {
+          const meta = chart.getDatasetMeta(datasetIndex);
+          meta.data.forEach((barElement, index) => {
+            const rawVal = dataset.data[index];
+            if (rawVal === undefined || rawVal === null) return;
+            const labelText = dataset.isDecimal
+              ? formatDecimalComma(rawVal, 2)
+              : formatThousand(rawVal);
+            ctx.fillText(labelText, barElement.x, barElement.y - 5);
+          });
+        });
+        ctx.restore();
+      },
+    };
+
+    function initDailyCharts() {
+      const last14 = getLast14DailyLogs();
+      const labels = last14.map((d) => d.dateLabel);
+      const clientValues = last14.map((d) => Number(d.uniqueClients));
+      const transferValues = last14.map((d) => Number(d.dataTransferredTb));
+
+      const clientCanvas = document.getElementById('clientChartCanvas');
+      const transferCanvas = document.getElementById('transferChartCanvas');
+
+      if (clientChartInstance) { clientChartInstance.destroy(); clientChartInstance = null; }
+      if (transferChartInstance) { transferChartInstance.destroy(); transferChartInstance = null; }
+
+      if (clientCanvas) {
+        const maxClient = Math.max(...clientValues, 2000);
+        clientChartInstance = new Chart(clientCanvas.getContext('2d'), {
+          type: 'bar',
+          data: {
+            labels,
+            datasets: [{
+              label: 'Total Unique Client',
+              data: clientValues,
+              isDecimal: false,
+              backgroundColor: '#0284c7',
+              hoverBackgroundColor: '#0369a1',
+              borderRadius: 4,
+              maxBarThickness: 38,
+            }],
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            layout: { padding: { top: 22 } },
+            plugins: {
+              legend: { display: false },
+              tooltip: { callbacks: { label: (ctx) => `Unique Client: ${formatThousand(ctx.parsed.y)}` } },
+            },
+            scales: {
+              x: { grid: { display: false }, ticks: { color: '#64748b', font: { size: 11 } } },
+              y: {
+                beginAtZero: true,
+                suggestedMax: Math.ceil((maxClient * 1.15) / 500) * 500,
+                grid: { color: 'rgba(148, 163, 184, 0.2)' },
+                ticks: { color: '#64748b', font: { size: 11 }, callback: (val) => formatThousand(val) },
+              },
+            },
+          },
+          plugins: [barValueLabelsPlugin],
+        });
+      }
+
+      if (transferCanvas) {
+        const maxTransfer = Math.max(...transferValues, 2);
+        transferChartInstance = new Chart(transferCanvas.getContext('2d'), {
+          type: 'bar',
+          data: {
+            labels,
+            datasets: [{
+              label: 'Total Data Transferred (TB)',
+              data: transferValues,
+              isDecimal: true,
+              backgroundColor: '#0284c7',
+              hoverBackgroundColor: '#0369a1',
+              borderRadius: 4,
+              maxBarThickness: 38,
+            }],
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            layout: { padding: { top: 22 } },
+            plugins: {
+              legend: { display: false },
+              tooltip: { callbacks: { label: (ctx) => `Data Transferred: ${formatDecimalComma(ctx.parsed.y, 2)} TB` } },
+            },
+            scales: {
+              x: { grid: { display: false }, ticks: { color: '#64748b', font: { size: 11 } } },
+              y: {
+                beginAtZero: true,
+                suggestedMax: Number((Math.max(maxTransfer * 1.15, 2.1)).toFixed(1)),
+                grid: { color: 'rgba(148, 163, 184, 0.2)' },
+                ticks: { color: '#64748b', font: { size: 11 }, callback: (val) => formatDecimalComma(val, 1) },
+              },
+            },
+          },
+          plugins: [barValueLabelsPlugin],
+        });
+      }
+    }
+
+    function bindDailyEvents() {
+      const form = document.getElementById('dailyForm');
+      if (form) {
+        form.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const isoDate = document.getElementById('dailyDate').value;
+          const uniqueClients = parseInt(document.getElementById('dailyClients').value, 10);
+          const dataTransferredTb = parseFloat(document.getElementById('dailyTransfer').value);
+          const notes = document.getElementById('dailyNotes').value.trim();
+
+          if (!isoDate || Number.isNaN(uniqueClients) || Number.isNaN(dataTransferredTb)) {
+            showToast('Mohon lengkapi tanggal, unique client, dan data transferred.', 'error');
+            return;
+          }
+
+          const newEntry = {
+            id: Date.now(),
+            dateLabel: formatShortSlashDate(isoDate),
+            isoDate,
+            uniqueClients,
+            dataTransferredTb,
+            notes: notes || 'Input laporan harian',
+          };
+
+          state.dailyLogs.push(newEntry);
+          saveState();
+          renderAll();
+          showToast(`Data tanggal ${newEntry.dateLabel} berhasil ditambahkan!`);
+
+          await postToSheets({
+            action: 'addDaily',
+            item: {
+              id: newEntry.id,
+              date: formatSlashDate(newEntry.isoDate),
+              uniqueClient: newEntry.uniqueClients,
+              dataTb: newEntry.dataTransferredTb,
+              notes: newEntry.notes,
+              createdBy: state.meta.pengisi || '-',
+            },
+          });
+        });
+      }
+
+      document.getElementById('toggleClientTableBtn')?.addEventListener('click', () => {
+        showClientTable = !showClientTable;
+        renderAll();
+      });
+
+      document.getElementById('toggleTransferTableBtn')?.addEventListener('click', () => {
+        showTransferTable = !showTransferTable;
+        renderAll();
+      });
+
+      document.querySelectorAll('[data-delete-daily]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = Number(btn.getAttribute('data-delete-daily'));
+          openConfirmModal({
+            title: 'Hapus Data Harian',
+            message: 'Data harian ini akan dihapus dari laporan. Lanjutkan?',
+            confirmText: 'Hapus',
+            onConfirm: async () => {
+              state.dailyLogs = state.dailyLogs.filter((d) => d.id !== id);
+              saveState();
+              renderAll();
+              showToast('Data harian dihapus.', 'info');
+              await postToSheets({ action: 'deleteDaily', id });
+            },
+          });
+        });
+      });
+    }
+
+    // =========================================================================
+    // 6. MENU WIFI (STANDAR OPERASIONAL 2026-2027 + HARIAN & BULANAN)
+    // =========================================================================
+    function parseRssiNumber(val) {
+      const cleaned = String(val ?? '').replace(/dbm/i, '').trim();
+      const num = parseFloat(cleaned);
+      if (Number.isNaN(num)) return -65;
+      return num > 0 ? -num : num;
+    }
+
+    function evaluateWifiHealth(rssiRaw, snrRaw, throughputRaw, areaType) {
+      const rssi = parseRssiNumber(rssiRaw);
+      const snr = parseFloat(snrRaw);
+      const throughput = parseFloat(throughputRaw);
+      const minThroughput = areaType === 'Public Area' ? 150 : 80;
+
+      const rssiOk = rssi >= -60;
+      const rssiFair = rssi >= -67;
+      const snrOk = Number.isNaN(snr) ? true : snr >= 25;
+      const snrFair = Number.isNaN(snr) ? true : snr >= 15;
+      const tpOk = Number.isNaN(throughput) ? true : throughput >= minThroughput;
+
+      if (rssiOk && snrOk && tpOk) {
+        return { status: 'Optimal', badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200' };
+      }
+      if (rssiFair && snrFair) {
+        return { status: 'Perlu Pantau', badgeClass: 'bg-amber-50 text-amber-700 border-amber-200' };
+      }
+      return { status: 'Perlu Tindakan', badgeClass: 'bg-rose-50 text-rose-700 border-rose-200' };
+    }
+
+    function getFilteredWifiInspections() {
+      return state.wifiInspections.filter((item) => {
+        const matchArea = wifiFilterAreaType === 'ALL' || item.areaType === wifiFilterAreaType;
+        if (!matchArea) return false;
+        if (wifiReportMode === 'daily') {
+          return !wifiFilterDate || item.date === wifiFilterDate;
+        }
+        return !wifiFilterMonth || String(item.date || '').startsWith(wifiFilterMonth);
+      });
+    }
+
+    function calcWifiSummary(rows) {
+      if (!rows.length) {
+        return { count: 0, totalClients: 0, avgRssi: 0, avgSnr: 0, avgTp: 0, compliancePct: 0 };
+      }
+      const count = rows.length;
+      const totalClients = rows.reduce((s, r) => s + (Number(r.clientsConnected) || 0), 0);
+      const avgRssi = rows.reduce((s, r) => s + parseRssiNumber(r.rssi), 0) / count;
+      const snrRows = rows.filter((r) => r.snr !== '' && r.snr !== null && !Number.isNaN(parseFloat(r.snr)));
+      const avgSnr = snrRows.length
+        ? snrRows.reduce((s, r) => s + parseFloat(r.snr), 0) / snrRows.length
+        : 0;
+      const avgTp = rows.reduce((s, r) => s + (parseFloat(r.throughputMbps) || 0), 0) / count;
+      const compliantCount = rows.filter((r) => r.healthStatus === 'Optimal').length;
+      const compliancePct = Math.round((compliantCount / count) * 100);
+
+      return { count, totalClients, avgRssi, avgSnr, avgTp, compliancePct };
+    }
+
+    function renderWifiView() {
+      const filtered = getFilteredWifiInspections();
+      const summary = calcWifiSummary(filtered);
+      const nowTime = new Date().toTimeString().slice(0, 5);
+
+      return `
+        <section class="no-print bg-white rounded-2xl border border-slate-200/90 p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+            <div>
+              <h2 class="text-lg font-bold text-slate-900">WiFi Site Survey & AP Inspection (2026–2027)</h2>
+              <p class="text-xs text-slate-500">Standar operasional harian & bulanan: pantau RSSI, SNR, jumlah client, throughput, dan bukti status AP.</p>
+            </div>
+            <span class="rounded-full bg-sky-50 text-sky-700 border border-sky-200 px-3 py-1 text-xs font-semibold">
+              Total Log: ${state.wifiInspections.length} entri
+            </span>
+          </div>
+
+          <form id="wifiInspectionForm" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div>
+              <label for="wfDate" class="block text-xs font-semibold text-slate-700 mb-1">Date <span class="text-rose-600">*</span></label>
+              <input id="wfDate" type="date" required value="${escapeHtml(state.meta.tanggal || '2026-11-30')}" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-sky-500 focus:outline-none" />
+            </div>
+
+            <div>
+              <label for="wfTime" class="block text-xs font-semibold text-slate-700 mb-1">Time <span class="text-rose-600">*</span></label>
+              <input id="wfTime" type="time" required value="${escapeHtml(nowTime)}" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-sky-500 focus:outline-none" />
+            </div>
+
+            <div>
+              <span class="block text-xs font-semibold text-slate-700 mb-1">Room/Public Area <span class="text-rose-600">*</span></span>
+              <div class="flex items-center gap-5 pt-1.5">
+                <label class="inline-flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
+                  <input type="radio" name="wfAreaType" value="Rooms" class="text-sky-600 focus:ring-sky-500" />
+                  <span>Rooms</span>
+                </label>
+                <label class="inline-flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
+                  <input type="radio" name="wfAreaType" value="Public Area" checked class="text-sky-600 focus:ring-sky-500" />
+                  <span>Public Area</span>
+                </label>
+              </div>
+            </div>
+
+            <div>
+              <label for="wfAreaName" class="block text-xs font-semibold text-slate-700 mb-1">Room Number / Area Name <span class="text-rose-600">*</span></label>
+              <input id="wfAreaName" type="text" required placeholder="Contoh: Lobby Utama / Room 502" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-sky-500 focus:outline-none" />
+            </div>
+
+            <div>
+              <label for="wfClients" class="block text-xs font-semibold text-slate-700 mb-1">Current Clients Connected</label>
+              <p class="text-[11px] text-slate-500 mb-1">Jumlah client aktif pada Access Point (angka saja).</p>
+              <input id="wfClients" type="number" min="0" step="1" placeholder="Contoh: 24" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-sky-500 focus:outline-none" />
+            </div>
+
+            <div>
+              <label for="wfRssi" class="block text-xs font-semibold text-slate-700 mb-1">RSSI value (-dBm) <span class="text-rose-600">*</span></label>
+              <p class="text-[11px] text-slate-500 mb-1">Kekuatan sinyal pada AP / WiFi Analyzer (contoh: -49dBm).</p>
+              <input id="wfRssi" type="text" required placeholder="-49dBm" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-sky-500 focus:outline-none" />
+            </div>
+
+            <div>
+              <label for="wfSnr" class="block text-xs font-semibold text-slate-700 mb-1">SNR value (dB)</label>
+              <p class="text-[11px] text-slate-500 mb-1">Nilai Signal-to-Noise Ratio dari AP Status Page.</p>
+              <input id="wfSnr" type="number" step="0.1" placeholder="Contoh: 28" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-sky-500 focus:outline-none" />
+            </div>
+
+            <div>
+              <label for="wfThroughput" class="block text-xs font-semibold text-slate-700 mb-1">Local Throughput Testing value (Mbps) <span class="text-rose-600">*</span></label>
+              <p class="text-[11px] text-slate-500 mb-1">Hasil uji kecepatan lokal pada AP Status Page.</p>
+              <input id="wfThroughput" type="number" min="0" step="0.1" required placeholder="Contoh: 220" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-sky-500 focus:outline-none" />
+            </div>
+
+            <div>
+              <label for="wfApImage" class="block text-xs font-semibold text-slate-700 mb-1">Image AP Status Page <span class="text-rose-600">*</span></label>
+              <p class="text-[11px] text-slate-500 mb-1">Screenshot AP Status Page (maksimal 1 MB).</p>
+              <input id="wfApImage" type="file" accept="image/*" required class="block w-full text-xs text-slate-600 file:mr-3 file:rounded-lg file:border file:border-slate-300 file:bg-slate-50 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-slate-700 hover:file:bg-slate-100" />
+              <span id="wfImageName" class="mt-1 block text-[11px] text-slate-500 truncate">Belum ada file dipilih</span>
+            </div>
+
+            <div class="md:col-span-2 lg:col-span-3 flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
+              <div class="flex items-center gap-3">
+                <button type="submit" class="inline-flex items-center gap-2 rounded-xl bg-sky-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-sky-700 transition">
+                  <i data-lucide="send" class="w-4 h-4"></i>
+                  <span>Submit Inspeksi</span>
+                </button>
+                <button id="wfClearFormBtn" type="button" class="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 transition">
+                  Clear form
+                </button>
+              </div>
+              <span class="text-xs text-slate-500">Petugas: <strong class="text-slate-700">${escapeHtml(state.meta.pengisi || '-')}</strong></span>
+            </div>
+          </form>
+        </section>
+
+        <section class="bg-white rounded-2xl border border-slate-200/90 p-5 space-y-4 print-shadow-none">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-2">
+              <button id="wfModeDailyBtn" type="button" class="rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold transition ${wifiReportMode === 'daily' ? 'bg-navy-900 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}">
+                Report Harian
+              </button>
+              <button id="wfModeMonthlyBtn" type="button" class="rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold transition ${wifiReportMode === 'monthly' ? 'bg-navy-900 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}">
+                Report Bulanan
+              </button>
+            </div>
+
+            <div class="no-print flex flex-wrap items-center gap-2">
+              ${wifiReportMode === 'daily'
+                ? `<input id="wfFilterDate" type="date" value="${escapeHtml(wifiFilterDate)}" class="rounded-xl border border-slate-300 px-3 py-1.5 text-xs sm:text-sm" />`
+                : `<input id="wfFilterMonth" type="month" value="${escapeHtml(wifiFilterMonth)}" class="rounded-xl border border-slate-300 px-3 py-1.5 text-xs sm:text-sm" />`
+              }
+              <select id="wfFilterArea" class="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs sm:text-sm">
+                <option value="ALL" ${wifiFilterAreaType === 'ALL' ? 'selected' : ''}>Semua Area</option>
+                <option value="Rooms" ${wifiFilterAreaType === 'Rooms' ? 'selected' : ''}>Rooms</option>
+                <option value="Public Area" ${wifiFilterAreaType === 'Public Area' ? 'selected' : ''}>Public Area</option>
+              </select>
+              <button id="wfExportCsvBtn" type="button" class="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 transition">
+                <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i>
+                <span>Export CSV</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 lg:grid-cols-5 gap-3">
+            <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+              <div class="text-[11px] font-semibold uppercase text-slate-500">Total Inspeksi</div>
+              <div class="mt-1 text-xl font-bold text-slate-900 tabular-nums">${summary.count}</div>
+            </div>
+            <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+              <div class="text-[11px] font-semibold uppercase text-slate-500">Rata-rata RSSI</div>
+              <div class="mt-1 text-xl font-bold text-slate-900 tabular-nums">${summary.count ? `${summary.avgRssi.toFixed(1)} dBm` : '-'}</div>
+            </div>
+            <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+              <div class="text-[11px] font-semibold uppercase text-slate-500">Rata-rata SNR</div>
+              <div class="mt-1 text-xl font-bold text-slate-900 tabular-nums">${summary.count ? `${summary.avgSnr.toFixed(1)} dB` : '-'}</div>
+            </div>
+            <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+              <div class="text-[11px] font-semibold uppercase text-slate-500">Rata-rata Throughput</div>
+              <div class="mt-1 text-xl font-bold text-sky-700 tabular-nums">${summary.count ? `${summary.avgTp.toFixed(1)} Mbps` : '-'}</div>
+            </div>
+            <div class="col-span-2 lg:col-span-1 rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+              <div class="text-[11px] font-semibold uppercase text-slate-500">SLA Optimal</div>
+              <div class="mt-1 text-xl font-bold text-emerald-700 tabular-nums">${summary.count ? `${summary.compliancePct}%` : '-'}</div>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto rounded-xl border border-slate-200">
+            <table class="min-w-full divide-y divide-slate-200 text-xs sm:text-sm">
+              <thead class="bg-slate-50 text-slate-600">
+                <tr>
+                  <th class="px-3 py-2.5 text-left font-semibold">Date & Time</th>
+                  <th class="px-3 py-2.5 text-left font-semibold">Area</th>
+                  <th class="px-3 py-2.5 text-right font-semibold">Clients</th>
+                  <th class="px-3 py-2.5 text-right font-semibold">RSSI</th>
+                  <th class="px-3 py-2.5 text-right font-semibold">SNR</th>
+                  <th class="px-3 py-2.5 text-right font-semibold">Throughput</th>
+                  <th class="px-3 py-2.5 text-center font-semibold">Status</th>
+                  <th class="px-3 py-2.5 text-center font-semibold">AP Status Img</th>
+                  <th class="no-print px-3 py-2.5 text-right font-semibold">Aksi</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100 bg-white">
+                ${filtered.length ? filtered.map((row) => `
+                  <tr class="hover:bg-slate-50/70">
+                    <td class="px-3 py-2.5 tabular-nums whitespace-nowrap">${escapeHtml(row.date)} <span class="text-slate-500">${escapeHtml(row.time)}</span></td>
+                    <td class="px-3 py-2.5">
+                      <div class="font-semibold text-slate-900">${escapeHtml(row.areaName)}</div>
+                      <div class="text-[11px] text-slate-500">${escapeHtml(row.areaType)}</div>
+                    </td>
+                    <td class="px-3 py-2.5 text-right tabular-nums">${formatThousand(row.clientsConnected || 0)}</td>
+                    <td class="px-3 py-2.5 text-right font-mono text-xs tabular-nums">${escapeHtml(row.rssi)}</td>
+                    <td class="px-3 py-2.5 text-right tabular-nums">${row.snr !== '' ? `${escapeHtml(row.snr)} dB` : '-'}</td>
+                    <td class="px-3 py-2.5 text-right font-semibold text-sky-700 tabular-nums">${escapeHtml(row.throughputMbps)} Mbps</td>
+                    <td class="px-3 py-2.5 text-center">
+                      <span class="rounded-full border px-2.5 py-0.5 text-xs font-medium ${row.healthBadgeClass || 'bg-slate-100 text-slate-700 border-slate-200'}">
+                        ${escapeHtml(row.healthStatus || 'Tercatat')}
+                      </span>
+                    </td>
+                    <td class="px-3 py-2.5 text-center">
+                      ${row.imageDataUrl
+                        ? `<img src="${row.imageDataUrl}" alt="${escapeHtml(row.imageFileName || 'AP Status')}" class="h-10 w-14 object-cover rounded-lg border border-slate-200 mx-auto" />`
+                        : `<span class="text-xs text-slate-500">${escapeHtml(row.imageFileName || '-')}</span>`
+                      }
+                    </td>
+                    <td class="no-print px-3 py-2.5 text-right">
+                      <button type="button" data-delete-wifi-insp="${row.id}" title="Hapus log" class="rounded-lg p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition">
+                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                      </button>
+                    </td>
+                  </tr>
+                `).join('') : `
+                  <tr>
+                    <td colspan="9" class="px-4 py-8 text-center text-sm text-slate-500">
+                      Belum ada data inspeksi WiFi untuk filter periode ini.
+                    </td>
+                  </tr>
+                `}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      `;
+    }
+
+    function bindWifiInspectionEvents() {
+      pendingWifiImageData = '';
+
+      const imgInput = document.getElementById('wfApImage');
+      const imgLabel = document.getElementById('wfImageName');
+      imgInput?.addEventListener('change', (e) => {
+        const file = e.target.files?.[0];
+        if (!file) {
+          pendingWifiImageData = '';
+          if (imgLabel) imgLabel.textContent = 'Belum ada file dipilih';
+          return;
+        }
+        if (file.size > 1024 * 1024) {
+          showToast('Ukuran gambar maksimal 1 MB sesuai standar form.', 'error');
+          imgInput.value = '';
+          pendingWifiImageData = '';
+          if (imgLabel) imgLabel.textContent = 'File melebihi 1 MB';
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = () => {
+          pendingWifiImageData = String(reader.result || '');
+          if (imgLabel) imgLabel.textContent = `${file.name} (${Math.round(file.size / 1024)} KB)`;
+        };
+        reader.readAsDataURL(file);
+      });
+
+      const form = document.getElementById('wifiInspectionForm');
+      form?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const date = document.getElementById('wfDate').value;
+        const time = document.getElementById('wfTime').value;
+        const areaType = document.querySelector('input[name="wfAreaType"]:checked')?.value || 'Public Area';
+        const areaName = document.getElementById('wfAreaName').value.trim();
+        const clientsConnected = document.getElementById('wfClients').value;
+        const rssi = document.getElementById('wfRssi').value.trim();
+        const snr = document.getElementById('wfSnr').value.trim();
+        const throughputMbps = document.getElementById('wfThroughput').value.trim();
+        const file = imgInput?.files?.[0];
+
+        if (!date || !time || !areaName || !rssi || !throughputMbps || !file) {
+          showToast('Lengkapi seluruh field bertanda bintang (*) termasuk gambar AP Status Page.', 'error');
+          return;
+        }
+        if (file.size > 1024 * 1024) {
+          showToast('Ukuran gambar maksimal 1 MB.', 'error');
+          return;
+        }
+
+        const evalResult = evaluateWifiHealth(rssi, snr, throughputMbps, areaType);
+        const entry = {
+          id: Date.now(),
+          date,
+          time,
+          areaType,
+          areaName,
+          clientsConnected: clientsConnected === '' ? 0 : parseInt(clientsConnected, 10),
+          rssi,
+          snr,
+          throughputMbps,
+          imageFileName: file.name,
+          imageDataUrl: pendingWifiImageData,
+          healthStatus: evalResult.status,
+          healthBadgeClass: evalResult.badgeClass,
+          pic: state.meta?.pengisi || '-',
+        };
+
+        state.wifiInspections.unshift(entry);
+        wifiFilterDate = date;
+        wifiFilterMonth = date.slice(0, 7);
+        saveState();
+        renderAll();
+        showToast(`Inspeksi WiFi "${areaName}" tersimpan (${evalResult.status}).`);
+      });
+
+      document.getElementById('wfClearFormBtn')?.addEventListener('click', () => {
+        form?.reset();
+        pendingWifiImageData = '';
+        if (imgLabel) imgLabel.textContent = 'Belum ada file dipilih';
+      });
+
+      document.getElementById('wfModeDailyBtn')?.addEventListener('click', () => {
+        wifiReportMode = 'daily';
+        renderAll();
+      });
+
+      document.getElementById('wfModeMonthlyBtn')?.addEventListener('click', () => {
+        wifiReportMode = 'monthly';
+        renderAll();
+      });
+
+      document.getElementById('wfFilterDate')?.addEventListener('change', (e) => {
+        wifiFilterDate = e.target.value;
+        renderAll();
+      });
+
+      document.getElementById('wfFilterMonth')?.addEventListener('change', (e) => {
+        wifiFilterMonth = e.target.value;
+        renderAll();
+      });
+
+      document.getElementById('wfFilterArea')?.addEventListener('change', (e) => {
+        wifiFilterAreaType = e.target.value;
+        renderAll();
+      });
+
+      document.getElementById('wfExportCsvBtn')?.addEventListener('click', () => {
+        const rows = getFilteredWifiInspections();
+        if (!rows.length) {
+          showToast('Tidak ada data untuk di-export pada periode ini.', 'info');
+          return;
+        }
+        const header = ['Date', 'Time', 'AreaType', 'AreaName', 'ClientsConnected', 'RSSI', 'SNR_dB', 'Throughput_Mbps', 'Status', 'PIC', 'ImageFile'];
+        const lines = [
+          header.join(','),
+          ...rows.map((r) => [
+            r.date,
+            r.time,
+            `"${r.areaType}"`,
+            `"${String(r.areaName).replace(/"/g, '""')}"`,
+            r.clientsConnected,
+            `"${String(r.rssi).replace(/"/g, '""')}"`,
+            r.snr,
+            r.throughputMbps,
+            `"${r.healthStatus}"`,
+            `"${String(r.pic || '').replace(/"/g, '""')}"`,
+            `"${String(r.imageFileName || '').replace(/"/g, '""')}"`,
+          ].join(',')),
+        ];
+        const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        const periodTag = wifiReportMode === 'daily' ? wifiFilterDate : wifiFilterMonth;
+        a.href = url;
+        a.download = `wifi-report-${wifiReportMode}-${periodTag || 'all'}.csv`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('File CSV report WiFi berhasil diunduh.');
+      });
+
+      document.querySelectorAll('[data-delete-wifi-insp]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = Number(btn.getAttribute('data-delete-wifi-insp'));
+          openConfirmModal({
+            title: 'Hapus Log Inspeksi WiFi',
+            message: 'Hapus data inspeksi WiFi ini dari laporan?',
+            confirmText: 'Hapus',
+            onConfirm: () => {
+              state.wifiInspections = state.wifiInspections.filter((item) => item.id !== id);
+              saveState();
+              renderAll();
+              showToast('Log inspeksi WiFi dihapus.', 'info');
+            },
+          });
+        });
+      });
+    }
+
+    // =========================================================================
+    // 7. MENU LAINNYA & LOCAL USER (ROLE IT TRAINEE + HAK AKSES MENU ADMIN)
+    // =========================================================================
+    function renderDashboardView() {
+      const last14 = getLast14DailyLogs();
+      const latest = last14[last14.length - 1] || { uniqueClients: 0, dataTransferredTb: 0 };
+      const activeUser = getActiveUser();
+      const allowedMenus = getUserAllowedMenus();
+
+      return `
+        <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="bg-white rounded-2xl border border-slate-200 p-4">
+            <div class="text-xs font-semibold uppercase text-slate-500">Unique Client Terakhir</div>
+            <div class="mt-1 text-2xl font-bold text-slate-900 tabular-nums">${formatThousand(latest.uniqueClients)}</div>
+            <div class="mt-1 text-xs text-emerald-600 font-medium">Periode ${last14.length} hari terakhir</div>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-4">
+            <div class="text-xs font-semibold uppercase text-slate-500">Data Transferred Terakhir</div>
+            <div class="mt-1 text-2xl font-bold text-slate-900 tabular-nums">${formatDecimalComma(latest.dataTransferredTb)} TB</div>
+            <div class="mt-1 text-xs text-sky-700 font-medium">Aston Tanjungpinang</div>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-4">
+            <div class="text-xs font-semibold uppercase text-slate-500">Akun & Role Aktif</div>
+            <div class="mt-1 text-lg font-bold text-slate-900 truncate">${escapeHtml(activeUser?.name || state.meta.pengisi || 'Belum diatur')}</div>
+            <div class="mt-1 text-xs text-slate-500">Role: <strong>${escapeHtml(activeUser?.role || (state.users.length === 0 ? 'Admin (Awal)' : 'Staff'))}</strong></div>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-4">
+            <div class="text-xs font-semibold uppercase text-slate-500">Menu Terbuka</div>
+            <div class="mt-1 text-2xl font-bold text-slate-900 tabular-nums">${allowedMenus.length} / ${NAV_ITEMS.length}</div>
+            <div class="mt-1 text-xs text-slate-500">Menu terkunci tampil abu-abu</div>
+          </div>
+        </section>
+      `;
+    }
+
+    function renderAccessControlSection() {
+      const admin = isAdminUser();
+      const nonAdminUsers = state.users.filter((u) => u.role !== 'Admin');
+
+      if (!admin) {
+        return `
+          <section class="bg-white rounded-2xl border border-slate-200/90 p-5 space-y-2">
+            <div class="flex items-center gap-2 text-slate-800 font-bold text-base">
+              <i data-lucide="shield-alert" class="w-4 h-4 text-amber-600"></i>
+              <span>Pengaturan Hak Akses Menu (Khusus Admin)</span>
+            </div>
+            <p class="text-xs text-slate-500">Hanya role <strong class="text-slate-700">Admin</strong> yang dapat mengatur menu mana saja yang dibuka atau dikunci (non-aktif/grey) untuk role <strong>Staff</strong> dan <strong>IT Trainee</strong>.</p>
+          </section>
+        `;
+      }
+
+      const targetUser = nonAdminUsers.find((u) => u.id === selectedPermUserId) || nonAdminUsers[0] || null;
+      if (targetUser) {
+        selectedPermUserId = targetUser.id;
+      }
+
+      const staffDefault = normalizeMenusList(state.rolePermissions?.Staff, 'Staff');
+      const traineeDefault = normalizeMenusList(state.rolePermissions?.['IT Trainee'], 'IT Trainee');
+      const targetMenus = targetUser ? getUserAllowedMenus(targetUser) : [];
+
+      return `
+        <section class="no-print bg-white rounded-2xl border border-slate-200/90 p-5 space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">Pengaturan Hak Akses Menu (Staff & IT Trainee)</h2>
+              <p class="text-xs text-slate-500">Pilih menu yang diizinkan untuk dibuka. Menu yang tidak dicentang akan otomatis berwarna abu-abu (grey) dan tidak bisa diklik.</p>
+            </div>
+            <span class="rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 px-3 py-1 text-xs font-semibold">
+              Kontrol Hak Akses Admin
+            </span>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
+              <div class="flex items-center justify-between">
+                <div>
+                  <h3 class="text-sm font-bold text-slate-900">Default Role: Staff</h3>
+                  <p class="text-[11px] text-slate-500">Berlaku untuk user baru role Staff & tombol terapkan ke semua Staff.</p>
+                </div>
+                <span class="text-xs font-semibold text-sky-700 tabular-nums">${staffDefault.length}/${NAV_ITEMS.length} menu</span>
+              </div>
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                ${NAV_ITEMS.map((item) => {
+                  const checked = staffDefault.includes(item.id);
+                  return `
+                    <label class="flex items-center gap-2 rounded-lg border ${checked ? 'border-sky-200 bg-white text-slate-800' : 'border-slate-200 bg-slate-100 text-slate-400'} px-2.5 py-2 text-xs font-medium cursor-pointer select-none">
+                      <input type="checkbox" data-role-perm="Staff" value="${item.id}" ${checked ? 'checked' : ''} class="rounded border-slate-300 text-sky-600 focus:ring-sky-500" />
+                      <span class="truncate">${escapeHtml(item.label)}</span>
+                    </label>
+                  `;
+                }).join('')}
+              </div>
+              <div class="flex justify-end">
+                <button id="applyRolePermStaffBtn" type="button" class="rounded-xl bg-slate-800 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-slate-900 transition">
+                  Terapkan ke Semua User Staff
+                </button>
+              </div>
+            </div>
+
+            <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
+              <div class="flex items-center justify-between">
+                <div>
+                  <h3 class="text-sm font-bold text-slate-900">Default Role: IT Trainee</h3>
+                  <p class="text-[11px] text-slate-500">Berlaku untuk user baru role IT Trainee & tombol terapkan ke semua IT Trainee.</p>
+                </div>
+                <span class="text-xs font-semibold text-sky-700 tabular-nums">${traineeDefault.length}/${NAV_ITEMS.length} menu</span>
+              </div>
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                ${NAV_ITEMS.map((item) => {
+                  const checked = traineeDefault.includes(item.id);
+                  return `
+                    <label class="flex items-center gap-2 rounded-lg border ${checked ? 'border-sky-200 bg-white text-slate-800' : 'border-slate-200 bg-slate-100 text-slate-400'} px-2.5 py-2 text-xs font-medium cursor-pointer select-none">
+                      <input type="checkbox" data-role-perm="IT Trainee" value="${item.id}" ${checked ? 'checked' : ''} class="rounded border-slate-300 text-sky-600 focus:ring-sky-500" />
+                      <span class="truncate">${escapeHtml(item.label)}</span>
+                    </label>
+                  `;
+                }).join('')}
+              </div>
+              <div class="flex justify-end">
+                <button id="applyRolePermTraineeBtn" type="button" class="rounded-xl bg-slate-800 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-slate-900 transition">
+                  Terapkan ke Semua User IT Trainee
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 class="text-sm font-bold text-slate-900">Hak Akses Khusus Per Akun (Staff / IT Trainee)</h3>
+                <p class="text-xs text-slate-500">Atur menu spesifik untuk individu tertentu bila diperlukan.</p>
+              </div>
+              ${nonAdminUsers.length ? `
+                <select id="permTargetUserSelect" class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm font-medium focus:border-sky-500 focus:outline-none">
+                  ${nonAdminUsers.map((u) => `
+                    <option value="${u.id}" ${targetUser && u.id === targetUser.id ? 'selected' : ''}>
+                      ${escapeHtml(u.name)} (@${escapeHtml(u.username)}) • ${escapeHtml(u.role)}
+                    </option>
+                  `).join('')}
+                </select>
+              ` : ''}
+            </div>
+
+            ${targetUser ? `
+              <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2 pt-1">
+                ${NAV_ITEMS.map((item) => {
+                  const checked = targetMenus.includes(item.id);
+                  return `
+                    <label class="flex items-center gap-2 rounded-xl border ${checked ? 'border-sky-300 bg-sky-50/60 text-slate-900' : 'border-slate-200 bg-slate-100 text-slate-400'} px-3 py-2.5 text-xs font-medium cursor-pointer select-none transition">
+                      <input type="checkbox" data-user-perm-menu value="${item.id}" ${checked ? 'checked' : ''} class="rounded border-slate-300 text-sky-600 focus:ring-sky-500" />
+                      <span class="truncate">${escapeHtml(item.label)}</span>
+                    </label>
+                  `;
+                }).join('')}
+              </div>
+              <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
+                <span class="text-xs text-slate-500">Mengatur akun: <strong class="text-slate-800">${escapeHtml(targetUser.name)}</strong> (${escapeHtml(targetUser.role)})</span>
+                <button id="saveUserPermBtn" type="button" class="inline-flex items-center gap-1.5 rounded-xl bg-sky-600 px-4 py-2 text-xs sm:text-sm font-semibold text-white hover:bg-sky-700 transition">
+                  <i data-lucide="shield-check" class="w-4 h-4"></i>
+                  <span>Simpan Hak Akses User</span>
+                </button>
+              </div>
+            ` : `
+              <p class="text-xs text-slate-500 italic py-2">Belum ada akun Staff atau IT Trainee. Tambahkan user baru pada form Add User di atas.</p>
+            `}
+          </div>
+        </section>
+      `;
+    }
+
+    function renderLocalUserView() {
+      const activeUser = getActiveUser();
+      const displayName = activeUser?.name || state.meta.pengisi || 'Belum ada user dipilih';
+      const displayUsername = activeUser?.username ? `@${activeUser.username}` : 'Belum ada akun terdaftar';
+      const displayRole = activeUser?.role || (state.users.length === 0 ? 'Admin (Setup Awal)' : 'User');
+
+      return `
+        <section class="bg-white rounded-2xl border border-slate-200/90 p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-sky-50 text-sky-700 border border-sky-200 font-bold">
+              ${escapeHtml(displayName.slice(0, 2).toUpperCase())}
+            </div>
+            <div>
+              <div class="text-xs font-semibold uppercase text-slate-400">Sesi User Aktif</div>
+              <div class="text-sm sm:text-base font-bold text-slate-900">
+                ${escapeHtml(displayName)} <span class="text-xs font-mono font-normal text-slate-500">(${escapeHtml(displayUsername)})</span>
+              </div>
+            </div>
+          </div>
+          <span class="rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 px-3 py-1 text-xs font-semibold">
+            Role: ${escapeHtml(displayRole)}
+          </span>
+        </section>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <section class="no-print bg-white rounded-2xl border border-slate-200/90 p-5 space-y-4">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">Add User (Tambah User Baru)</h2>
+              <p class="text-xs text-slate-500">Buat akun baru untuk Admin, Staff, atau IT Trainee.</p>
+            </div>
+
+            <form id="addUserForm" class="space-y-3">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label for="newUserName" class="block text-xs font-semibold text-slate-700 mb-1">Nama Lengkap</label>
+                  <input id="newUserName" type="text" required placeholder="Masukkan nama lengkap" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-sky-500 focus:outline-none" />
+                </div>
+                <div>
+                  <label for="newUserUsername" class="block text-xs font-semibold text-slate-700 mb-1">Username</label>
+                  <input id="newUserUsername" type="text" required placeholder="Masukkan username" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-sky-500 focus:outline-none" />
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label for="newUserPassword" class="block text-xs font-semibold text-slate-700 mb-1">Password Awal</label>
+                  <input id="newUserPassword" type="password" minlength="6" required placeholder="Minimal 6 karakter" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-sky-500 focus:outline-none" />
+                </div>
+                <div>
+                  <label for="newUserRole" class="block text-xs font-semibold text-slate-700 mb-1">Role</label>
+                  <select id="newUserRole" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:border-sky-500 focus:outline-none">
+                    <option value="Staff">Staff</option>
+                    <option value="Admin">Admin</option>
+                    <option value="IT Trainee">IT Trainee</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label for="newUserDept" class="block text-xs font-semibold text-slate-700 mb-1">Departemen (Opsional)</label>
+                <input id="newUserDept" type="text" placeholder="Contoh: IT Operations" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-sky-500 focus:outline-none" />
+              </div>
+
+              <button type="submit" class="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-sky-700 transition">
+                <i data-lucide="user-plus" class="w-4 h-4"></i>
+                <span>Tambah User</span>
+              </button>
+            </form>
+          </section>
+
+          <section class="no-print bg-white rounded-2xl border border-slate-200/90 p-5 space-y-4">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">Change Password (Ganti Password)</h2>
+              <p class="text-xs text-slate-500">Perbarui password akun yang terdaftar.</p>
+            </div>
+
+            ${state.users.length > 0 ? `
+              <form id="changePasswordForm" class="space-y-3">
+                <div>
+                  <label for="cpTargetUser" class="block text-xs font-semibold text-slate-700 mb-1">Pilih User</label>
+                  <select id="cpTargetUser" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:border-sky-500 focus:outline-none">
+                    ${state.users.map((u) => `
+                      <option value="${u.id}" ${u.id === state.activeUserId ? 'selected' : ''}>
+                        ${escapeHtml(u.name)} (@${escapeHtml(u.username)}) ${u.id === state.activeUserId ? '• Aktif' : ''}
+                      </option>
+                    `).join('')}
+                  </select>
+                </div>
+
+                <div>
+                  <label for="cpNewPassword" class="block text-xs font-semibold text-slate-700 mb-1">Password Baru</label>
+                  <input id="cpNewPassword" type="password" minlength="6" required placeholder="Minimal 6 karakter" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-sky-500 focus:outline-none" />
+                </div>
+
+                <div>
+                  <label for="cpConfirmPassword" class="block text-xs font-semibold text-slate-700 mb-1">Konfirmasi Password Baru</label>
+                  <input id="cpConfirmPassword" type="password" minlength="6" required placeholder="Ulangi password baru" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-sky-500 focus:outline-none" />
+                </div>
+
+                <button type="submit" class="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-navy-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-navy-800 transition">
+                  <i data-lucide="key-round" class="w-4 h-4"></i>
+                  <span>Simpan Password Baru</span>
+                </button>
+              </form>
+            ` : `
+              <div class="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-4 text-xs text-slate-500">
+                Belum ada user terdaftar. Tambahkan akun melalui form <strong>Add User</strong> di samping terlebih dahulu.
+              </div>
+            `}
+          </section>
+        </div>
+
+        ${renderAccessControlSection()}
+
+        <section class="bg-white rounded-2xl border border-slate-200/90 p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">Daftar Local User</h2>
+              <p class="text-xs text-slate-500">Akun yang sedang aktif tidak dapat dihapus.</p>
+            </div>
+            <span class="text-xs font-medium text-slate-500">Total: ${state.users.length} user</span>
+          </div>
+
+          <div class="overflow-x-auto rounded-xl border border-slate-200">
+            <table class="min-w-full divide-y divide-slate-200 text-sm">
+              <thead class="bg-slate-50 text-slate-600">
+                <tr>
+                  <th class="px-3 py-2.5 text-left font-semibold">Nama</th>
+                  <th class="px-3 py-2.5 text-left font-semibold">Username</th>
+                  <th class="px-3 py-2.5 text-left font-semibold">Role</th>
+                  <th class="px-3 py-2.5 text-left font-semibold">Menu Terbuka</th>
+                  <th class="no-print px-3 py-2.5 text-right font-semibold">Aksi</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100 bg-white">
+                ${state.users.length ? state.users.map((u) => {
+                  const isCurrent = u.id === state.activeUserId;
+                  const uMenus = getUserAllowedMenus(u);
+                  return `
+                    <tr class="${isCurrent ? 'bg-sky-50/40' : 'hover:bg-slate-50/70'}">
+                      <td class="px-3 py-2.5 font-semibold text-slate-900">
+                        ${escapeHtml(u.name)}
+                        ${isCurrent ? '<span class="ml-1.5 rounded-md bg-sky-100 text-sky-800 px-1.5 py-0.5 text-[10px] font-semibold">Aktif</span>' : ''}
+                      </td>
+                      <td class="px-3 py-2.5 font-mono text-xs text-slate-700">${escapeHtml(u.username)}</td>
+                      <td class="px-3 py-2.5">
+                        <span class="rounded-lg px-2 py-0.5 text-xs font-semibold ${
+                          u.role === 'Admin'
+                            ? 'bg-indigo-50 text-indigo-700 border border-indigo-200'
+                            : u.role === 'IT Trainee'
+                              ? 'bg-amber-50 text-amber-700 border border-amber-200'
+                              : 'bg-slate-100 text-slate-700'
+                        }">
+                          ${escapeHtml(u.role)}
+                        </span>
+                      </td>
+                      <td class="px-3 py-2.5 text-xs text-slate-600 tabular-nums">${uMenus.length} / ${NAV_ITEMS.length} menu</td>
+                      <td class="no-print px-3 py-2.5 text-right whitespace-nowrap space-x-1.5">
+                        ${!isCurrent ? `
+                          <button type="button" data-switch-user="${u.id}" class="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 transition">
+                            Pakai Akun
+                          </button>
+                          <button type="button" data-delete-user="${u.id}" class="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-medium text-rose-700 hover:bg-rose-100 transition">
+                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                            <span>Hapus</span>
+                          </button>
+                        ` : '<span class="text-xs text-slate-400 italic">Sedang digunakan</span>'}
+                      </td>
+                    </tr>
+                  `;
+                }).join('') : `
+                  <tr>
+                    <td colspan="5" class="px-4 py-8 text-center text-sm text-slate-500">
+                      Belum ada Local User terdaftar. Silakan tambahkan user melalui form Add User di atas.
+                    </td>
+                  </tr>
+                `}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      `;
+    }
+
+    function renderSimpleListView(title, subtitle, headers, rowsHtml) {
+      return `
+        <section class="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
+          <div>
+            <h2 class="text-lg font-bold text-slate-900">${escapeHtml(title)}</h2>
+            <p class="text-xs text-slate-500">${escapeHtml(subtitle)}</p>
+          </div>
+          <div class="overflow-x-auto rounded-xl border border-slate-200">
+            <table class="min-w-full divide-y divide-slate-200 text-sm">
+              <thead class="bg-slate-50 text-slate-600">
+                <tr>${headers.map((h) => `<th class="px-3 py-2.5 text-left font-semibold">${escapeHtml(h)}</th>`).join('')}</tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100 bg-white">${rowsHtml}</tbody>
+            </table>
+          </div>
+        </section>
+      `;
+    }
+
+    function bindSubViewEvents() {
+      const addUserForm = document.getElementById('addUserForm');
+      if (addUserForm) {
+        addUserForm.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const name = document.getElementById('newUserName').value.trim();
+          const username = document.getElementById('newUserUsername').value.trim().toLowerCase();
+          const password = document.getElementById('newUserPassword').value;
+          const role = document.getElementById('newUserRole').value;
+          const department = document.getElementById('newUserDept').value.trim() || 'IT Operations';
+
+          if (!name || !username || password.length < 6) {
+            showToast('Lengkapi data dan pastikan password minimal 6 karakter.', 'error');
+            return;
+          }
+          if (state.users.some((u) => u.username.toLowerCase() === username)) {
+            showToast(`Username "${username}" sudah digunakan.`, 'error');
+            return;
+          }
+
+          const passwordHash = await sha256(password);
+          const initialMenus = role === 'Admin'
+            ? [...ALL_MENU_IDS]
+            : normalizeMenusList(state.rolePermissions?.[role], role);
+
+          const isFirstUser = state.users.length === 0;
+          const newUser = {
+            id: Date.now(),
+            name,
+            username,
+            password,
+            passwordHash,
+            role,
+            department,
+            status: 'Aktif',
+            allowedMenus: initialMenus,
+          };
+
+          state.users.push(newUser);
+          if (isFirstUser || !state.activeUserId) {
+            state.activeUserId = newUser.id;
+            state.meta.pengisi = newUser.name;
+          }
+          if (role !== 'Admin') {
+            selectedPermUserId = newUser.id;
+          }
+          saveState();
+          renderAll();
+          showToast(`User "${name}" (${role}) berhasil ditambahkan!`);
+
+          await postToSheets({
+            action: 'addUser',
+            user: {
+              id: newUser.id,
+              name: newUser.name,
+              username: newUser.username,
+              passwordHash: newUser.passwordHash,
+              role: newUser.role,
+              dept: newUser.department,
+              allowedMenus: newUser.allowedMenus.join(','),
+            },
+          });
+        });
+      }
+
+      const cpForm = document.getElementById('changePasswordForm');
+      if (cpForm) {
+        cpForm.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const targetId = Number(document.getElementById('cpTargetUser').value);
+          const newPass = document.getElementById('cpNewPassword').value;
+          const confirmPass = document.getElementById('cpConfirmPassword').value;
+
+          if (newPass.length < 6) {
+            showToast('Password baru minimal 6 karakter.', 'error');
+            return;
+          }
+          if (newPass !== confirmPass) {
+            showToast('Konfirmasi password baru tidak cocok.', 'error');
+            return;
+          }
+
+          const user = state.users.find((u) => u.id === targetId);
+          if (!user) return;
+
+          const newHash = await sha256(newPass);
+          user.password = newPass;
+          user.passwordHash = newHash;
+          saveState();
+          cpForm.reset();
+          showToast(`Password untuk ${user.name} berhasil diperbarui!`);
+
+          await postToSheets({
+            action: 'changePassword',
+            userId: user.id,
+            passwordHash: newHash,
+          });
+        });
+      }
+
+      document.querySelectorAll('[data-role-perm]').forEach((cb) => {
+        cb.addEventListener('change', () => {
+          if (!isAdminUser()) return;
+          const roleName = cb.getAttribute('data-role-perm');
+          const checkedVals = Array.from(document.querySelectorAll(`[data-role-perm="${roleName}"]:checked`)).map((el) => el.value);
+          state.rolePermissions[roleName] = normalizeMenusList(checkedVals, roleName);
+          saveState();
+          renderAll();
+        });
+      });
+
+      document.getElementById('applyRolePermStaffBtn')?.addEventListener('click', () => {
+        if (!isAdminUser()) return;
+        const staffMenus = normalizeMenusList(state.rolePermissions?.Staff, 'Staff');
+        state.users = state.users.map((u) => (u.role === 'Staff' ? { ...u, allowedMenus: [...staffMenus] } : u));
+        ensureAccessibleActiveTab();
+        saveState();
+        renderAll();
+        showToast('Hak akses menu diterapkan ke semua user Staff.');
+      });
+
+      document.getElementById('applyRolePermTraineeBtn')?.addEventListener('click', () => {
+        if (!isAdminUser()) return;
+        const traineeMenus = normalizeMenusList(state.rolePermissions?.['IT Trainee'], 'IT Trainee');
+        state.users = state.users.map((u) => (u.role === 'IT Trainee' ? { ...u, allowedMenus: [...traineeMenus] } : u));
+        ensureAccessibleActiveTab();
+        saveState();
+        renderAll();
+        showToast('Hak akses menu diterapkan ke semua user IT Trainee.');
+      });
+
+      document.getElementById('permTargetUserSelect')?.addEventListener('change', (e) => {
+        selectedPermUserId = Number(e.target.value);
+        renderAll();
+      });
+
+      document.getElementById('saveUserPermBtn')?.addEventListener('click', () => {
+        if (!isAdminUser()) return;
+        const target = state.users.find((u) => u.id === selectedPermUserId);
+        if (!target) return;
+        const checkedMenus = Array.from(document.querySelectorAll('[data-user-perm-menu]:checked')).map((el) => el.value);
+        target.allowedMenus = normalizeMenusList(checkedMenus, target.role);
+        ensureAccessibleActiveTab();
+        saveState();
+        renderAll();
+        showToast(`Hak akses menu untuk ${target.name} disimpan.`);
+      });
+
+      document.querySelectorAll('[data-switch-user]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const targetId = Number(btn.getAttribute('data-switch-user'));
+          const user = state.users.find((u) => u.id === targetId);
+          if (!user) return;
+          state.activeUserId = user.id;
+          state.meta.pengisi = user.name;
+          ensureAccessibleActiveTab();
+          saveState();
+          renderAll();
+          showToast(`Akun aktif beralih ke ${user.name} (${user.role}).`, 'info');
+          await postToSheets({ action: 'updateMeta', meta: state.meta });
+        });
+      });
+
+      document.querySelectorAll('[data-delete-user]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const targetId = Number(btn.getAttribute('data-delete-user'));
+          if (targetId === state.activeUserId) {
+            showToast('Akun yang sedang aktif tidak dapat dihapus.', 'error');
+            return;
+          }
+          const user = state.users.find((u) => u.id === targetId);
+          if (!user) return;
+
+          openConfirmModal({
+            title: 'Hapus User',
+            message: `Hapus user "${user.name}" (@${user.username})?`,
+            confirmText: 'Hapus User',
+            onConfirm: async () => {
+              state.users = state.users.filter((u) => u.id !== targetId);
+              if (selectedPermUserId === targetId) selectedPermUserId = null;
+              saveState();
+              renderAll();
+              showToast(`User "${user.name}" dihapus.`, 'info');
+              await postToSheets({ action: 'deleteUser', userId: targetId });
+            },
+          });
+        });
+      });
+    }
+
+    // =========================================================================
+    // 8. RENDER UTAMA & EVENT GLOBAL
+    // =========================================================================
+    function renderAll() {
+      renderAuthVisibility();
+      if (!state.isLoggedIn) {
+        lucide.createIcons();
+        return;
+      }
+
+      ensureAccessibleActiveTab();
+      renderSidebar();
+      renderMetadata();
+
+      const container = document.getElementById('viewContainer');
+      switch (state.activeTab) {
+        case 'dashboard':
+          container.innerHTML = renderDashboardView();
+          break;
+        case 'activity':
+          container.innerHTML = renderSimpleListView(
+            'Activity Log Harian',
+            'Riwayat aktivitas IT Aston Tanjungpinang.',
+            ['Waktu', 'Kategori', 'Aktivitas', 'Petugas', 'Status'],
+            state.activities.map((a) => `<tr><td class="px-3 py-2.5">${escapeHtml(a.time)}</td><td class="px-3 py-2.5">${escapeHtml(a.category)}</td><td class="px-3 py-2.5 font-medium">${escapeHtml(a.title)}</td><td class="px-3 py-2.5">${escapeHtml(a.pic)}</td><td class="px-3 py-2.5">${escapeHtml(a.status)}</td></tr>`).join('')
+          );
+          break;
+        case 'wifi':
+          container.innerHTML = renderWifiView();
+          bindWifiInspectionEvents();
+          break;
+        case 'maintenance':
+          container.innerHTML = renderSimpleListView(
+            'Maintenance',
+            'Jadwal dan riwayat perawatan.',
+            ['Tanggal', 'Perangkat', 'Jenis', 'Status', 'Catatan'],
+            state.maintenances.map((m) => `<tr><td class="px-3 py-2.5">${formatSlashDate(m.date)}</td><td class="px-3 py-2.5 font-medium">${escapeHtml(m.asset)}</td><td class="px-3 py-2.5">${escapeHtml(m.type)}</td><td class="px-3 py-2.5">${escapeHtml(m.status)}</td><td class="px-3 py-2.5">${escapeHtml(m.notes)}</td></tr>`).join('')
+          );
+          break;
+        case 'local-user':
+          container.innerHTML = renderLocalUserView();
+          break;
+        case 'inventory':
+          container.innerHTML = renderSimpleListView(
+            'Inventory Perangkat IT',
+            'Daftar perangkat keras operasional.',
+            ['Kode Aset', 'Nama Perangkat', 'Kategori', 'Lokasi', 'Kondisi'],
+            state.inventories.map((i) => `<tr><td class="px-3 py-2.5 font-mono text-xs">${escapeHtml(i.code)}</td><td class="px-3 py-2.5 font-medium">${escapeHtml(i.name)}</td><td class="px-3 py-2.5">${escapeHtml(i.category)}</td><td class="px-3 py-2.5">${escapeHtml(i.location)}</td><td class="px-3 py-2.5">${escapeHtml(i.condition)}</td></tr>`).join('')
+          );
+          break;
+        case 'serah-terima':
+          container.innerHTML = renderSimpleListView(
+            'Serah Terima Shift',
+            'Catatan pergantian shift IT.',
+            ['Tanggal', 'Dari Shift', 'Ke Shift', 'Petugas', 'Ringkasan'],
+            state.handovers.map((h) => `<tr><td class="px-3 py-2.5">${formatSlashDate(h.date)}</td><td class="px-3 py-2.5">${escapeHtml(h.fromShift)}</td><td class="px-3 py-2.5">${escapeHtml(h.toShift)}</td><td class="px-3 py-2.5">${escapeHtml(h.officer)}</td><td class="px-3 py-2.5">${escapeHtml(h.summary)}</td></tr>`).join('')
+          );
+          break;
+        case 'daily':
+        default:
+          container.innerHTML = renderDailyView();
+          initDailyCharts();
+          bindDailyEvents();
+          break;
+      }
+
+      bindSubViewEvents();
+      lucide.createIcons();
+    }
+
+    function bindGlobalEvents() {
+      document.getElementById('syncSheetsBtn')?.addEventListener('click', () => {
+        syncFromSheets(true);
+      });
+
+      document.getElementById('loginForm')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const username = document.getElementById('loginUsername').value.trim().toLowerCase();
+        const password = document.getElementById('loginPassword').value;
+        const inputHash = await sha256(password);
+
+        const matched = state.users.find((u) => {
+          const sameUser = u.username.toLowerCase() === username;
+          if (!sameUser) return false;
+          if (u.passwordHash) return u.passwordHash === inputHash;
+          return u.password === password;
+        });
+
+        if (!matched) {
+          showToast('Username atau password tidak sesuai.', 'error');
+          return;
+        }
+
+        state.activeUserId = matched.id;
+        state.meta.pengisi = matched.name;
+        state.isLoggedIn = true;
+        ensureAccessibleActiveTab();
+        saveState();
+        document.getElementById('loginForm').reset();
+        renderAll();
+        showToast(`Selamat datang kembali, ${matched.name}!`);
+      });
+
+      document.getElementById('collapseBtn')?.addEventListener('click', () => {
+        state.sidebarCollapsed = !state.sidebarCollapsed;
+        saveState();
+        renderSidebar();
+      });
+
+      const mobileMenuBtn = document.getElementById('mobileMenuBtn');
+      const navList = document.getElementById('navList');
+      if (mobileMenuBtn && navList) {
+        navList.classList.add('hidden', 'lg:block');
+        mobileMenuBtn.addEventListener('click', () => {
+          navList.classList.toggle('hidden');
+        });
+      }
+
+      const editMetaBtn = document.getElementById('editMetaBtn');
+      const metaEditPanel = document.getElementById('metaEditPanel');
+      editMetaBtn?.addEventListener('click', () => metaEditPanel?.classList.toggle('hidden'));
+      document.getElementById('cancelMetaBtn')?.addEventListener('click', () => metaEditPanel?.classList.add('hidden'));
+
+      document.getElementById('saveMetaBtn')?.addEventListener('click', async () => {
+        state.meta.tanggal = document.getElementById('inputMetaTanggal').value || state.meta.tanggal;
+        state.meta.praIsiDari = document.getElementById('inputMetaPraIsi').value || state.meta.praIsiDari;
+        state.meta.pengisi = document.getElementById('inputMetaPengisi').value || state.meta.pengisi;
+        saveState();
+        metaEditPanel?.classList.add('hidden');
+        renderAll();
+        showToast('Informasi metadata laporan diperbarui.');
+        await postToSheets({ action: 'updateMeta', meta: state.meta });
+      });
+
+      document.getElementById('exportJsonBtn')?.addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `aston-tanjungpinang-it-report-${state.meta.tanggal || 'export'}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('File laporan JSON berhasil diunduh.');
+      });
+
+      document.getElementById('printReportBtn')?.addEventListener('click', () => window.print());
+
+      document.getElementById('logoutBtn')?.addEventListener('click', () => {
+        openConfirmModal({
+          title: 'Keluar dari Sesi',
+          message: 'Apakah Anda ingin keluar dari sesi saat ini?',
+          confirmText: 'Keluar',
+          onConfirm: () => {
+            state.isLoggedIn = false;
+            saveState();
+            renderAll();
+          },
+        });
+      });
+
+      document.getElementById('resetDemoBtn')?.addEventListener('click', () => {
+        openConfirmModal({
+          title: 'Reset Data Awal',
+          message: 'Kembalikan data cache lokal ke setelan awal Aston Tanjungpinang?',
+          confirmText: 'Reset Sekarang',
+          onConfirm: () => {
+            state = structuredClone(DEFAULT_STATE);
+            selectedPermUserId = null;
+            saveState();
+            renderAll();
+            showToast('Data lokal dikembalikan ke setelan awal.');
+          },
+        });
+      });
+    }
+
+    document.addEventListener('DOMContentLoaded', async () => {
+      bindGlobalEvents();
+      renderAll();
+      await syncFromSheets(false);
+    });
+  </script>
+</body>
+</html>
