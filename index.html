@@ -584,7 +584,6 @@
             };
           });
 
-          // Pertahankan akun lokal yang belum masuk ke Google Sheets
           const localOnlyUsers = state.users.filter(
             (localU) => !syncedUsers.some((sU) => sU.username.toLowerCase() === localU.username.toLowerCase())
           );
@@ -714,7 +713,7 @@
     }
 
     // =========================================================================
-    // 4. RENDER SIDEBAR (GREY / NON-AKTIF JIKA HAK AKSES TIDAK DIBUKA) & METADATA
+    // 4. RENDER SIDEBAR & METADATA
     // =========================================================================
     function renderAuthVisibility() {
       const loginScreen = document.getElementById('loginScreen');
@@ -1162,7 +1161,7 @@
     }
 
     // =========================================================================
-    // 6. MENU WIFI (STANDAR OPERASIONAL 2026-2027 + HARIAN & BULANAN)
+    // 6. MENU WIFI REPORT & WIFI FORM (TERPISAH)
     // =========================================================================
     function parseRssiNumber(val) {
       const cleaned = String(val ?? '').replace(/dbm/i, '').trim();
@@ -1602,8 +1601,7 @@
             `"${String(r.imageFileName || '').replace(/"/g, '""')}"`,
           ].join(',')),
         ];
-        const blob = new Blob([lines.join('
-')], { type: 'text/csv;charset=utf-8;' });
+        const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         const periodTag = wifiReportMode === 'daily' ? wifiFilterDate : wifiFilterMonth;
@@ -1633,7 +1631,7 @@
     }
 
     // =========================================================================
-    // 7. MENU LAINNYA & LOCAL USER (ROLE IT TRAINEE + HAK AKSES MENU ADMIN)
+    // 7. MENU LAINNYA & LOCAL USER
     // =========================================================================
     function renderDashboardView() {
       const last14 = getLast14DailyLogs();
@@ -1713,7 +1711,7 @@
                 </div>
                 <span class="text-xs font-semibold text-sky-700 tabular-nums">${staffDefault.length}/${NAV_ITEMS.length} menu</span>
               </div>
-              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
                 ${NAV_ITEMS.map((item) => {
                   const checked = staffDefault.includes(item.id);
                   return `
@@ -1739,7 +1737,7 @@
                 </div>
                 <span class="text-xs font-semibold text-sky-700 tabular-nums">${traineeDefault.length}/${NAV_ITEMS.length} menu</span>
               </div>
-              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
                 ${NAV_ITEMS.map((item) => {
                   const checked = traineeDefault.includes(item.id);
                   return `
@@ -1776,7 +1774,7 @@
             </div>
 
             ${targetUser ? `
-              <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2 pt-1">
+              <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 pt-1">
                 ${NAV_ITEMS.map((item) => {
                   const checked = targetMenus.includes(item.id);
                   return `
