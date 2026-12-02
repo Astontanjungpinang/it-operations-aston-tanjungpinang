@@ -126,13 +126,18 @@
       <form id="loginForm" class="space-y-4">
         <div>
           <label for="loginUsername" class="block text-xs font-semibold text-slate-700 mb-1">Username</label>
-          <input id="loginUsername" type="text" required placeholder="Masukkan username akun" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-sky-500 focus:outline-none" />
+          <input id="loginUsername" type="text" required autocomplete="username" placeholder="Contoh: ian.avilino" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-sky-500 focus:outline-none" />
         </div>
         <div>
           <label for="loginPassword" class="block text-xs font-semibold text-slate-700 mb-1">Password</label>
-          <input id="loginPassword" type="password" required placeholder="Masukkan password" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-sky-500 focus:outline-none" />
+          <div class="relative">
+            <input id="loginPassword" type="password" required autocomplete="current-password" placeholder="Masukkan password" class="w-full rounded-xl border border-slate-300 px-3 py-2 pr-10 text-sm focus:border-sky-500 focus:outline-none" />
+            <button type="button" data-toggle-pass="loginPassword" class="absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 hover:text-slate-700" title="Tampilkan / Sembunyikan Password">
+              <i data-lucide="eye" class="w-4 h-4"></i>
+            </button>
+          </div>
         </div>
-        <button type="submit" class="w-full rounded-xl bg-navy-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-navy-800 transition">
+        <button id="loginSubmitBtn" type="submit" class="w-full rounded-xl bg-navy-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-navy-800 disabled:opacity-60 transition">
           Masuk ke Aplikasi
         </button>
       </form>
@@ -270,7 +275,7 @@
     // =========================================================================
     // 1. KONFIGURASI GOOGLE SHEETS, HAK AKSES MENU & DATA AWAL
     // =========================================================================
-    const SHEETS_API_URL = 'https://script.google.com/macros/s/AKfycby34QoCArQENJVLuvtDQllEksBMarofT17XXRRXnSV4GzU1S-_4NBo9vZ8hvAH7_oaxFQ/exec';
+    const SHEETS_API_URL = 'https://script.google.com/macros/s/AKfycbxBMkoadudFDIHPFZ4jIFVQ-av96jOdtPzP5iC5eV0lypt8y5nD9Ut4nweKgAlM3z8n_g/exec';
     const STORAGE_KEY = 'it_ops_report_v6_aston_tanjungpinang';
 
     const NAV_ITEMS = [
@@ -295,6 +300,7 @@
 
     const TODAY_ISO = '2026-12-01';
 
+    // SHA-256('@stp2023') = 1c6e85997654298b24f68416254a1f5253e6372d97149252d4e897f62f98f4d4
     const DEFAULT_STATE = {
       activeTab: 'daily',
       sidebarCollapsed: false,
@@ -305,9 +311,9 @@
         {
           id: 1001,
           name: 'Ian Avilino',
-          username: 'lan.avilino',
+          username: 'ian.avilino',
           password: '',
-          passwordHash: 'd6ca9256430d5a2159f5abe9552d0371dfa15c680f349f3aab54ac147dc432b7',
+          passwordHash: '1c6e85997654298b24f68416254a1f5253e6372d97149252d4e897f62f98f4d4',
           role: 'Admin',
           department: 'IT Operations',
           status: 'Aktif',
@@ -428,8 +434,14 @@
           ? normalizeMenusList(u.allowedMenus, role)
           : fallbackRoleMenus;
 
+        // Migrasi otomatis username typo lama lan.avilino -> ian.avilino
+        const normalizedUsername = String(u.username || '').trim().toLowerCase() === 'lan.avilino'
+          ? 'ian.avilino'
+          : String(u.username || '').trim().toLowerCase();
+
         return {
           ...u,
+          username: normalizedUsername,
           role,
           allowedMenus,
         };
@@ -657,8 +669,9 @@
 
         if (Array.isArray(data.users) && data.users.length > 0) {
           const syncedUsers = data.users.map((u, idx) => {
+            const cleanUsername = String(u.username || '').trim().toLowerCase();
             const existing = state.users.find(
-              (localU) => localU.username.toLowerCase() === String(u.username || '').toLowerCase()
+              (localU) => localU.username.toLowerCase() === cleanUsername
             );
             const role = u.role || existing?.role || 'Staff';
             const parsedMenus = Array.isArray(u.allowedMenus)
@@ -667,13 +680,13 @@
                 ? u.allowed_menus.split(',').map((s) => s.trim())
                 : existing?.allowedMenus || state.rolePermissions?.[role] || DEFAULT_ROLE_PERMISSIONS.Staff);
 
-            const sheetHash = String(u.passwordHash || u.password_hash || '').trim();
+            const sheetHash = String(u.passwordHash || u.password_hash || '').trim().toLowerCase();
             const preservedHash = sheetHash || existing?.passwordHash || '';
 
             return {
               id: Number(u.id) || existing?.id || idx + 1,
-              name: u.name || existing?.name || u.username,
-              username: u.username,
+              name: u.name || existing?.name || cleanUsername,
+              username: cleanUsername,
               password: existing?.password || '',
               passwordHash: preservedHash,
               role,
@@ -697,11 +710,11 @@
         saveState();
         renderAll();
         setSyncDot('ready');
-        if (showFeedback) showToast('Data & WiFi Report berhasil disinkronkan dari Google Sheets!');
+        if (showFeedback) showToast('Data & akun user berhasil disinkronkan dari Google Sheets!');
       } catch (err) {
         console.error('Sync Sheets gagal:', err);
         setSyncDot('error');
-        if (showFeedback) showToast('Gagal sinkron ke Google Sheets. Pastikan Code.gs sudah di-deploy ulang.', 'error');
+        if (showFeedback) showToast('Gagal sinkron ke Google Sheets. Periksa koneksi atau deployment Code.gs.', 'error');
       }
     }
 
@@ -719,7 +732,7 @@
         try {
           data = JSON.parse(rawText);
         } catch (parseErr) {
-          throw new Error('Apps Script mengembalikan HTML (cek izin akses Web App "Anyone" & otorisasi Drive).');
+          throw new Error('Apps Script mengembalikan HTML (cek izin akses Web App "Anyone").');
         }
         if (!data.ok) throw new Error(data.error || 'Gagal menyimpan ke Sheets');
         setSyncDot('ready');
@@ -834,6 +847,22 @@
       lucide.createIcons();
     }
 
+    function bindPasswordToggles(root = document) {
+      root.querySelectorAll('[data-toggle-pass]').forEach((btn) => {
+        if (btn.dataset.bound === '1') return;
+        btn.dataset.bound = '1';
+        btn.addEventListener('click', () => {
+          const inputId = btn.getAttribute('data-toggle-pass');
+          const input = document.getElementById(inputId);
+          if (!input) return;
+          const isPass = input.type === 'password';
+          input.type = isPass ? 'text' : 'password';
+          btn.innerHTML = `<i data-lucide="${isPass ? 'eye-off' : 'eye'}" class="w-4 h-4"></i>`;
+          lucide.createIcons();
+        });
+      });
+    }
+
     // =========================================================================
     // 4. RENDER SIDEBAR & METADATA
     // =========================================================================
@@ -850,6 +879,7 @@
         appWrapper.classList.add('hidden');
         loginScreen.classList.remove('hidden');
         loginScreen.classList.add('flex');
+        bindPasswordToggles(loginScreen);
       }
     }
 
@@ -2001,16 +2031,22 @@
               </div>
             </div>
           </div>
-          <span class="rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 px-3 py-1 text-xs font-semibold">
-            Role: ${escapeHtml(displayRole)}
-          </span>
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="syncAllUsersBtn" type="button" class="inline-flex items-center gap-1.5 rounded-xl border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-700 hover:bg-sky-100 transition">
+              <i data-lucide="cloud-upload" class="w-3.5 h-3.5"></i>
+              <span>Sync Semua User ke Sheets</span>
+            </button>
+            <span class="rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 px-3 py-1 text-xs font-semibold">
+              Role: ${escapeHtml(displayRole)}
+            </span>
+          </div>
         </section>
 
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
           <section class="no-print bg-white rounded-2xl border border-slate-200/90 p-5 space-y-4">
             <div>
               <h2 class="text-base font-bold text-slate-900">Add User (Tambah User Baru)</h2>
-              <p class="text-xs text-slate-500">Buat akun baru untuk Admin, Staff, atau IT Trainee.</p>
+              <p class="text-xs text-slate-500">Buat akun baru untuk Admin, Staff, atau IT Trainee (otomatis tersimpan ke Google Sheets).</p>
             </div>
 
             <form id="addUserForm" class="space-y-3">
@@ -2021,14 +2057,19 @@
                 </div>
                 <div>
                   <label for="newUserUsername" class="block text-xs font-semibold text-slate-700 mb-1">Username</label>
-                  <input id="newUserUsername" type="text" required placeholder="Masukkan username" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-sky-500 focus:outline-none" />
+                  <input id="newUserUsername" type="text" required placeholder="Contoh: rehan" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-sky-500 focus:outline-none" />
                 </div>
               </div>
 
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label for="newUserPassword" class="block text-xs font-semibold text-slate-700 mb-1">Password Awal</label>
-                  <input id="newUserPassword" type="password" minlength="6" required placeholder="Minimal 6 karakter" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-sky-500 focus:outline-none" />
+                  <div class="relative">
+                    <input id="newUserPassword" type="password" minlength="6" required placeholder="Minimal 6 karakter" class="w-full rounded-xl border border-slate-300 px-3 py-2 pr-10 text-sm focus:border-sky-500 focus:outline-none" />
+                    <button type="button" data-toggle-pass="newUserPassword" class="absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 hover:text-slate-700">
+                      <i data-lucide="eye" class="w-4 h-4"></i>
+                    </button>
+                  </div>
                 </div>
                 <div>
                   <label for="newUserRole" class="block text-xs font-semibold text-slate-700 mb-1">Role</label>
@@ -2055,7 +2096,7 @@
           <section class="no-print bg-white rounded-2xl border border-slate-200/90 p-5 space-y-4">
             <div>
               <h2 class="text-base font-bold text-slate-900">Change Password (Ganti Password)</h2>
-              <p class="text-xs text-slate-500">Perbarui password akun yang terdaftar.</p>
+              <p class="text-xs text-slate-500">Password baru langsung diperbarui di lokal dan disinkronkan ke tab Users Google Sheets.</p>
             </div>
 
             ${state.users.length > 0 ? `
@@ -2073,15 +2114,25 @@
 
                 <div>
                   <label for="cpNewPassword" class="block text-xs font-semibold text-slate-700 mb-1">Password Baru</label>
-                  <input id="cpNewPassword" type="password" minlength="6" required placeholder="Minimal 6 karakter" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-sky-500 focus:outline-none" />
+                  <div class="relative">
+                    <input id="cpNewPassword" type="password" minlength="6" required placeholder="Minimal 6 karakter" class="w-full rounded-xl border border-slate-300 px-3 py-2 pr-10 text-sm focus:border-sky-500 focus:outline-none" />
+                    <button type="button" data-toggle-pass="cpNewPassword" class="absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 hover:text-slate-700">
+                      <i data-lucide="eye" class="w-4 h-4"></i>
+                    </button>
+                  </div>
                 </div>
 
                 <div>
                   <label for="cpConfirmPassword" class="block text-xs font-semibold text-slate-700 mb-1">Konfirmasi Password Baru</label>
-                  <input id="cpConfirmPassword" type="password" minlength="6" required placeholder="Ulangi password baru" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-sky-500 focus:outline-none" />
+                  <div class="relative">
+                    <input id="cpConfirmPassword" type="password" minlength="6" required placeholder="Ulangi password baru" class="w-full rounded-xl border border-slate-300 px-3 py-2 pr-10 text-sm focus:border-sky-500 focus:outline-none" />
+                    <button type="button" data-toggle-pass="cpConfirmPassword" class="absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 hover:text-slate-700">
+                      <i data-lucide="eye" class="w-4 h-4"></i>
+                    </button>
+                  </div>
                 </div>
 
-                <button type="submit" class="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-navy-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-navy-800 transition">
+                <button id="cpSubmitBtn" type="submit" class="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-navy-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-navy-800 disabled:opacity-60 transition">
                   <i data-lucide="key-round" class="w-4 h-4"></i>
                   <span>Simpan Password Baru</span>
                 </button>
@@ -2186,6 +2237,26 @@
     }
 
     function bindSubViewEvents() {
+      bindPasswordToggles(document.getElementById('viewContainer'));
+
+      document.getElementById('syncAllUsersBtn')?.addEventListener('click', async () => {
+        const res = await postToSheets({
+          action: 'syncAllUsers',
+          users: state.users.map((u) => ({
+            id: u.id,
+            name: u.name,
+            username: u.username,
+            passwordHash: u.passwordHash,
+            role: u.role,
+            dept: u.department || 'IT Operations',
+            allowedMenus: getUserAllowedMenus(u).join(','),
+          })),
+        });
+        if (res?.ok) {
+          showToast(`Seluruh ${state.users.length} akun user berhasil disinkronkan ke Google Sheets!`);
+        }
+      });
+
       const addUserForm = document.getElementById('addUserForm');
       if (addUserForm) {
         addUserForm.addEventListener('submit', async (e) => {
@@ -2215,7 +2286,7 @@
             id: Date.now(),
             name,
             username,
-            password,
+            password: '',
             passwordHash,
             role,
             department,
@@ -2233,10 +2304,9 @@
           }
           saveState();
           renderAll();
-          showToast(`User "${name}" (${role}) berhasil ditambahkan!`);
 
-          await postToSheets({
-            action: 'addUser',
+          const apiRes = await postToSheets({
+            action: 'upsertUser',
             user: {
               id: newUser.id,
               name: newUser.name,
@@ -2247,6 +2317,12 @@
               allowedMenus: newUser.allowedMenus.join(','),
             },
           });
+
+          if (apiRes?.ok) {
+            showToast(`User "${name}" (${role}) ditambahkan & tersimpan ke Google Sheets!`);
+          } else {
+            showToast(`User "${name}" ditambahkan di lokal (gagal sync ke Sheets).`, 'info');
+          }
         });
       }
 
@@ -2270,18 +2346,38 @@
           const user = state.users.find((u) => u.id === targetId);
           if (!user) return;
 
+          const submitBtn = document.getElementById('cpSubmitBtn');
+          if (submitBtn) submitBtn.disabled = true;
+
           const newHash = await sha256(newPass);
-          user.password = newPass;
+          user.password = '';
           user.passwordHash = newHash;
           saveState();
           cpForm.reset();
-          showToast(`Password untuk ${user.name} berhasil diperbarui!`);
 
-          await postToSheets({
+          const apiRes = await postToSheets({
             action: 'changePassword',
             userId: user.id,
+            username: user.username,
             passwordHash: newHash,
+            user: {
+              id: user.id,
+              name: user.name,
+              username: user.username,
+              passwordHash: newHash,
+              role: user.role,
+              dept: user.department || 'IT Operations',
+              allowedMenus: getUserAllowedMenus(user).join(','),
+            },
           });
+
+          if (submitBtn) submitBtn.disabled = false;
+
+          if (apiRes?.ok) {
+            showToast(`Password untuk ${user.name} (@${user.username}) berhasil diperbarui & tersinkron ke Sheets!`);
+          } else {
+            showToast(`Password lokal ${user.name} diubah, namun gagal tersimpan ke Sheets.`, 'error');
+          }
         });
       }
 
@@ -2330,12 +2426,25 @@
         ensureAccessibleActiveTab();
         saveState();
         renderAll();
-        showToast(`Hak akses menu untuk ${target.name} disimpan.`);
-        await postToSheets({
+
+        const apiRes = await postToSheets({
           action: 'updateUserMenus',
           userId: target.id,
+          username: target.username,
           allowedMenus: target.allowedMenus.join(','),
+          user: {
+            id: target.id,
+            name: target.name,
+            username: target.username,
+            passwordHash: target.passwordHash,
+            role: target.role,
+            dept: target.department || 'IT Operations',
+            allowedMenus: target.allowedMenus.join(','),
+          },
         });
+        if (apiRes?.ok) {
+          showToast(`Hak akses menu untuk ${target.name} disimpan & tersinkron ke Sheets.`);
+        }
       });
 
       document.querySelectorAll('[data-switch-user]').forEach((btn) => {
@@ -2476,17 +2585,36 @@
         e.preventDefault();
         const username = document.getElementById('loginUsername').value.trim().toLowerCase();
         const password = document.getElementById('loginPassword').value;
-        const inputHash = await sha256(password);
+        const loginBtn = document.getElementById('loginSubmitBtn');
+        if (loginBtn) {
+          loginBtn.disabled = true;
+          loginBtn.textContent = 'Memeriksa akun...';
+        }
 
-        const matched = state.users.find((u) => {
-          const sameUser = u.username.toLowerCase() === username;
+        const inputHash = await sha256(password);
+        const findUserMatch = () => state.users.find((u) => {
+          const sameUser = String(u.username || '').trim().toLowerCase() === username;
           if (!sameUser) return false;
-          if (u.passwordHash) return u.passwordHash === inputHash;
+          const storedHash = String(u.passwordHash || '').trim().toLowerCase();
+          if (storedHash) return storedHash === inputHash;
           return u.password === password;
         });
 
+        let matched = findUserMatch();
+
+        // Jika tidak cocok di lokal, tarik data user terbaru dari Google Sheets lalu cek ulang
+        if (!matched && isSheetsConfigured()) {
+          await syncFromSheets(false);
+          matched = findUserMatch();
+        }
+
+        if (loginBtn) {
+          loginBtn.disabled = false;
+          loginBtn.textContent = 'Masuk ke Aplikasi';
+        }
+
         if (!matched) {
-          showToast('Username atau password tidak sesuai.', 'error');
+          showToast('Username atau password tidak sesuai. Pastikan password terbaru sudah di-sync.', 'error');
           return;
         }
 
