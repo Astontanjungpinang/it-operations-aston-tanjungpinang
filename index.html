@@ -264,7 +264,7 @@
 
       <footer class="no-print px-6 py-4 text-center sm:text-left text-xs text-slate-500 border-t border-slate-200/80 bg-white/60">
         <div class="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
-          <span>Aston Tanjungpinang • IT Operations Report • Standar Operasional 2026–2027</span>
+          <span>Aston Tanjungpinang • IT Operations Report • Standar Operasional Hotel Bintang 4 (2026–2027)</span>
           <button id="resetDemoBtn" type="button" class="text-rose-600 hover:underline font-medium">Reset ke Data Awal</button>
         </div>
       </footer>
@@ -276,7 +276,7 @@
     // 1. KONFIGURASI GOOGLE SHEETS, HAK AKSES MENU & DATA AWAL
     // =========================================================================
     const SHEETS_API_URL = 'https://script.google.com/macros/s/AKfycbzbWzdnb8txeFvj7RkAcayuTFJ1sBkviFmpIc7GAiyoLWpJMOzMXrH-dJPhuMGmekErUg/exec';
-    const STORAGE_KEY = 'it_ops_report_v6_aston_tanjungpinang';
+    const STORAGE_KEY = 'it_ops_report_v7_aston_tanjungpinang';
 
     const NAV_ITEMS = [
       { id: 'dashboard', label: 'Dashboard', icon: 'layout-grid' },
@@ -302,7 +302,7 @@
 
     // SHA-256('@stp2023') = 1c6e85997654298b24f68416254a1f5253e6372d97149252d4e897f62f98f4d4
     const DEFAULT_STATE = {
-      activeTab: 'daily',
+      activeTab: 'wifi',
       sidebarCollapsed: false,
       isLoggedIn: true,
       activeUserId: 1001,
@@ -400,7 +400,9 @@
     let showClientTable = false;
     let showTransferTable = false;
 
-    let wifiReportMode = 'daily';
+    // Standar Report Hotel Bintang 4 State
+    let wifiReportCategory = 'sla'; // 'sla' | 'executive' | 'area_audit' | 'exception'
+    let wifiReportMode = 'daily';     // 'daily' | 'monthly'
     let wifiFilterDate = TODAY_ISO;
     let wifiFilterMonth = '2026-12';
     let wifiFilterAreaType = 'ALL';
@@ -434,7 +436,6 @@
           ? normalizeMenusList(u.allowedMenus, role)
           : fallbackRoleMenus;
 
-        // Migrasi otomatis username typo lama lan.avilino -> ian.avilino
         const normalizedUsername = String(u.username || '').trim().toLowerCase() === 'lan.avilino'
           ? 'ian.avilino'
           : String(u.username || '').trim().toLowerCase();
@@ -453,6 +454,13 @@
 
       const isLoggedIn = mergedUsers.length === 0 ? true : Boolean(rawObj?.isLoggedIn ?? true);
 
+      const cleanMeta = {
+        ...DEFAULT_STATE.meta,
+        ...(rawObj?.meta || {}),
+      };
+      cleanMeta.tanggal = normalizeDateToIso(cleanMeta.tanggal);
+      cleanMeta.praIsiDari = normalizeDateToIso(cleanMeta.praIsiDari);
+
       return {
         ...structuredClone(DEFAULT_STATE),
         ...rawObj,
@@ -460,7 +468,7 @@
         users: mergedUsers,
         activeUserId: validActiveUser,
         isLoggedIn,
-        meta: { ...DEFAULT_STATE.meta, ...(rawObj?.meta || {}) },
+        meta: cleanMeta,
         dailyLogs: Array.isArray(rawObj?.dailyLogs) ? rawObj.dailyLogs : structuredClone(DEFAULT_STATE.dailyLogs),
         wifiInspections: Array.isArray(rawObj?.wifiInspections) ? rawObj.wifiInspections : structuredClone(DEFAULT_STATE.wifiInspections),
         activities: Array.isArray(rawObj?.activities) ? rawObj.activities : structuredClone(DEFAULT_STATE.activities),
@@ -579,33 +587,44 @@
       }
     }
 
+    // Normalisasi aman untuk string ISO, Date object, atau format DD/MM/YYYY / MM/DD/YYYY
     function normalizeDateToIso(val) {
-  if (!val) return TODAY_ISO;
-  if (val instanceof Date && !Number.isNaN(val.getTime())) {
-    const y = val.getFullYear();
-    const m = String(val.getMonth() + 1).padStart(2, '0');
-    const d = String(val.getDate()).padStart(2, '0');
-    return `${y}-${m}-${d}`;
-  }
-  const str = String(val).trim();
-  if (/^\d{4}-\d{2}-\d{2}/.test(str)) return str.slice(0, 10);
-  const isoMatch = str.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
-  if (isoMatch) {
-    return `${isoMatch[1]}-${isoMatch[2].padStart(2, '0')}-${isoMatch[3].padStart(2, '0')}`;
-  }
-  const slashParts = str.split(/[/-]/);
-  if (slashParts.length === 3) {
-    const a = Number(slashParts[0]);
-    const b = Number(slashParts[1]);
-    const y = Number(slashParts[2]);
-    if (!Number.isNaN(a) && !Number.isNaN(b) && !Number.isNaN(y)) {
-      const month = a > 12 ? b : a;
-      const day = a > 12 ? a : b;
-      return `${y}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+      if (!val) return TODAY_ISO;
+      if (val instanceof Date && !Number.isNaN(val.getTime())) {
+        const y = val.getFullYear();
+        const m = String(val.getMonth() + 1).padStart(2, '0');
+        const d = String(val.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+      }
+      const str = String(val).trim();
+      const isoMatch = str.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+      if (isoMatch) {
+        return `${isoMatch[1]}-${isoMatch[2].padStart(2, '0')}-${isoMatch[3].padStart(2, '0')}`;
+      }
+      const slashParts = str.split(/[/-]/);
+      if (slashParts.length === 3) {
+        const p0 = Number(slashParts[0]);
+        const p1 = Number(slashParts[1]);
+        const p2 = Number(slashParts[2]);
+        if (!Number.isNaN(p0) && !Number.isNaN(p1) && !Number.isNaN(p2)) {
+          if (String(slashParts[0]).length === 4) {
+            return `${p0}-${String(p1).padStart(2, '0')}-${String(p2).padStart(2, '0')}`;
+          }
+          // Jika bagian pertama > 12, formatnya DD/MM/YYYY; jika bagian kedua > 12, MM/DD/YYYY; default MM/DD/YYYY
+          const month = p0 > 12 ? p1 : p0;
+          const day = p0 > 12 ? p0 : p1;
+          return `${p2}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+        }
+      }
+      const parsed = new Date(str);
+      if (!Number.isNaN(parsed.getTime())) {
+        const y = parsed.getFullYear();
+        const m = String(parsed.getMonth() + 1).padStart(2, '0');
+        const d = String(parsed.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+      }
+      return TODAY_ISO;
     }
-  }
-  return TODAY_ISO;
-}
 
     function getBadgeClassByHealth(status) {
       if (status === 'Optimal') return 'bg-emerald-50 text-emerald-700 border-emerald-200';
@@ -679,6 +698,10 @@
 
           if (remoteWifi.length > 0) {
             state.wifiInspections = remoteWifi.reverse();
+            if (wifiReportMode === 'daily' && !remoteWifi.some((x) => x.date === wifiFilterDate)) {
+              wifiFilterDate = remoteWifi[0].date;
+              wifiFilterMonth = remoteWifi[0].date.slice(0, 7);
+            }
           }
         }
 
@@ -764,17 +787,24 @@
     // 3. UTILITAS FORMAT & NOTIFIKASI
     // =========================================================================
     function formatSlashDate(isoStr) {
-      if (!isoStr) return '-';
-      const parts = String(isoStr).split('-');
-      if (parts.length !== 3) return String(isoStr);
-      return `${Number(parts[1])}/${Number(parts[2])}/${parts[0]}`;
+      const normalized = normalizeDateToIso(isoStr);
+      const parts = String(normalized).split('-');
+      if (parts.length !== 3) return String(isoStr || '-');
+      const m = Number(parts[1]);
+      const d = Number(parts[2]);
+      const y = Number(parts[0]);
+      if (Number.isNaN(m) || Number.isNaN(d) || Number.isNaN(y)) return '-';
+      return `${m}/${d}/${y}`;
     }
 
     function formatShortSlashDate(isoStr) {
-      if (!isoStr) return '';
-      const parts = String(isoStr).split('-');
-      if (parts.length !== 3) return String(isoStr);
-      return `${Number(parts[2])}/${Number(parts[1])}`;
+      const normalized = normalizeDateToIso(isoStr);
+      const parts = String(normalized).split('-');
+      if (parts.length !== 3) return '';
+      const d = Number(parts[2]);
+      const m = Number(parts[1]);
+      if (Number.isNaN(d) || Number.isNaN(m)) return '';
+      return `${d}/${m}`;
     }
 
     function formatThousand(num) {
@@ -977,12 +1007,15 @@
 
     function renderMetadata() {
       const activeUser = getActiveUser();
-      document.getElementById('metaTanggal').textContent = formatSlashDate(state.meta.tanggal);
-      document.getElementById('metaPraIsiDari').textContent = formatSlashDate(state.meta.praIsiDari);
+      const isoTgl = normalizeDateToIso(state.meta.tanggal);
+      const isoPra = normalizeDateToIso(state.meta.praIsiDari);
+
+      document.getElementById('metaTanggal').textContent = formatSlashDate(isoTgl);
+      document.getElementById('metaPraIsiDari').textContent = formatSlashDate(isoPra);
       document.getElementById('metaPengisi').textContent = state.meta.pengisi || activeUser?.name || '-';
 
-      document.getElementById('inputMetaTanggal').value = state.meta.tanggal || '';
-      document.getElementById('inputMetaPraIsi').value = state.meta.praIsiDari || '';
+      document.getElementById('inputMetaTanggal').value = isoTgl;
+      document.getElementById('inputMetaPraIsi').value = isoPra;
 
       const pengisiSelect = document.getElementById('inputMetaPengisi');
       if (state.users.length > 0) {
@@ -1022,7 +1055,7 @@
           <form id="dailyForm" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
             <div>
               <label for="dailyDate" class="block text-xs font-semibold text-slate-700 mb-1">Tanggal</label>
-              <input id="dailyDate" type="date" required value="${escapeHtml(state.meta.tanggal)}" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-sky-500 focus:outline-none" />
+              <input id="dailyDate" type="date" required value="${escapeHtml(normalizeDateToIso(state.meta.tanggal))}" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-sky-500 focus:outline-none" />
             </div>
             <div>
               <label for="dailyClients" class="block text-xs font-semibold text-slate-700 mb-1">Total Unique Client</label>
@@ -1328,8 +1361,15 @@
     }
 
     // =========================================================================
-    // 6. MENU WIFI REPORT & WIFI FORM (TERINTEGRASI GOOGLE SHEETS + DRIVE)
+    // 6. MENU WIFI REPORT (STANDAR HOTEL BINTANG 4) & WIFI FORM
     // =========================================================================
+    const REPORT_CATEGORIES = [
+      { id: 'sla', label: 'WiFi & AP SLA', desc: 'Rekap teknis RSSI, SNR, throughput, dan bukti screenshot AP Status Page.' },
+      { id: 'executive', label: 'Executive Summary', desc: 'Ringkasan manajemen hotel bintang 4: SLA, area kritis, dan kesiapan tamu.' },
+      { id: 'area_audit', label: 'Room vs Public Area', desc: 'Audit terpisah antara kamar tamu (Rooms) dan area publik/lobby/meeting.' },
+      { id: 'exception', label: 'Exception & Action Plan', desc: 'Daftar area Perlu Pantau / Perlu Tindakan beserta rekomendasi perbaikan.' },
+    ];
+
     function parseRssiNumber(val) {
       const cleaned = String(val ?? '').replace(/dbm/i, '').trim();
       const num = parseFloat(cleaned);
@@ -1358,20 +1398,56 @@
       return { status: 'Perlu Tindakan', badgeClass: 'bg-rose-50 text-rose-700 border-rose-200' };
     }
 
+    function getActionRecommendation(row) {
+      const rssi = parseRssiNumber(row.rssi);
+      const snr = parseFloat(row.snr);
+      const tp = parseFloat(row.throughputMbps);
+      const minTp = row.areaType === 'Public Area' ? 150 : 80;
+      const actions = [];
+
+      if (rssi < -67) actions.push('Cek posisi/daya pancar AP atau tambah titik AP');
+      else if (rssi < -60) actions.push('Evaluasi redaman dinding/pintu area');
+
+      if (!Number.isNaN(snr) && snr < 25) actions.push('Optimasi channel WiFi & kurangi interferensi');
+      if (!Number.isNaN(tp) && tp < minTp) actions.push('Cek uplink switch, kabel UTP, atau beban client');
+
+      if (!actions.length) return 'Pertahankan konfigurasi saat ini & pantau berkala';
+      return actions.join(' • ');
+    }
+
     function getFilteredWifiInspections() {
       return state.wifiInspections.filter((item) => {
-        const matchArea = wifiFilterAreaType === 'ALL' || item.areaType === wifiFilterAreaType;
+        const isoDate = normalizeDateToIso(item.date);
+        const matchArea = wifiReportCategory === 'area_audit'
+          ? true
+          : (wifiFilterAreaType === 'ALL' || item.areaType === wifiFilterAreaType);
         if (!matchArea) return false;
-        if (wifiReportMode === 'daily') {
-          return !wifiFilterDate || item.date === wifiFilterDate;
+
+        if (wifiReportCategory === 'exception') {
+          const isExcept = item.healthStatus === 'Perlu Pantau' || item.healthStatus === 'Perlu Tindakan';
+          if (!isExcept) return false;
         }
-        return !wifiFilterMonth || String(item.date || '').startsWith(wifiFilterMonth);
+
+        if (wifiReportMode === 'daily') {
+          return !wifiFilterDate || isoDate === wifiFilterDate;
+        }
+        return !wifiFilterMonth || isoDate.startsWith(wifiFilterMonth);
       });
     }
 
     function calcWifiSummary(rows) {
       if (!rows.length) {
-        return { count: 0, totalClients: 0, avgRssi: 0, avgSnr: 0, avgTp: 0, compliancePct: 0 };
+        return {
+          count: 0,
+          totalClients: 0,
+          avgRssi: 0,
+          avgSnr: 0,
+          avgTp: 0,
+          compliancePct: 0,
+          optimalCount: 0,
+          monitorCount: 0,
+          actionCount: 0,
+        };
       }
       const count = rows.length;
       const totalClients = rows.reduce((s, r) => s + (Number(r.clientsConnected) || 0), 0);
@@ -1381,22 +1457,300 @@
         ? snrRows.reduce((s, r) => s + parseFloat(r.snr), 0) / snrRows.length
         : 0;
       const avgTp = rows.reduce((s, r) => s + (parseFloat(r.throughputMbps) || 0), 0) / count;
-      const compliantCount = rows.filter((r) => r.healthStatus === 'Optimal').length;
-      const compliancePct = Math.round((compliantCount / count) * 100);
+      const optimalCount = rows.filter((r) => r.healthStatus === 'Optimal').length;
+      const monitorCount = rows.filter((r) => r.healthStatus === 'Perlu Pantau').length;
+      const actionCount = rows.filter((r) => r.healthStatus === 'Perlu Tindakan').length;
+      const compliancePct = Math.round((optimalCount / count) * 100);
 
-      return { count, totalClients, avgRssi, avgSnr, avgTp, compliancePct };
+      return {
+        count,
+        totalClients,
+        avgRssi,
+        avgSnr,
+        avgTp,
+        compliancePct,
+        optimalCount,
+        monitorCount,
+        actionCount,
+      };
+    }
+
+    function renderWifiCategoryBody(filtered, summary) {
+      if (wifiReportCategory === 'executive') {
+        const roomsRows = filtered.filter((r) => r.areaType === 'Rooms');
+        const pubRows = filtered.filter((r) => r.areaType === 'Public Area');
+        const roomStats = calcWifiSummary(roomsRows);
+        const pubStats = calcWifiSummary(pubRows);
+        const readinessLabel = summary.count === 0
+          ? 'Belum Ada Data'
+          : summary.actionCount === 0 && summary.compliancePct >= 80
+            ? 'Siap Operasional Tamu (SLA Terjaga)'
+            : 'Perlu Tindak Lanjut Teknis';
+
+        return `
+          <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="text-xs font-bold uppercase tracking-wider text-slate-600">Ringkasan Eksekutif • Aston Tanjungpinang (Hotel Bintang 4)</span>
+              <span class="rounded-full px-3 py-0.5 text-xs font-semibold ${
+                summary.actionCount === 0 && summary.count > 0
+                  ? 'bg-emerald-100 text-emerald-800'
+                  : 'bg-amber-100 text-amber-800'
+              }">${escapeHtml(readinessLabel)}</span>
+            </div>
+            <p class="text-xs sm:text-sm text-slate-700 leading-relaxed">
+              Dari <strong>${summary.count}</strong> pemeriksaan area dengan total <strong>${formatThousand(summary.totalClients)}</strong> client terhubung, tingkat kepatuhan SLA optimal mencapai <strong>${summary.compliancePct}%</strong> (${summary.optimalCount} Optimal, ${summary.monitorCount} Perlu Pantau, ${summary.actionCount} Perlu Tindakan). Rata-rata throughput terukur <strong>${summary.count ? summary.avgTp.toFixed(1) : '0.0'} Mbps</strong>.
+            </p>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="rounded-xl border border-slate-200 p-4 space-y-2">
+              <div class="flex items-center justify-between">
+                <h3 class="text-sm font-bold text-slate-900">Kamar Tamu (Rooms)</h3>
+                <span class="text-xs font-semibold text-sky-700">Target ≥ 80 Mbps & RSSI ≥ -60 dBm</span>
+              </div>
+              <div class="grid grid-cols-3 gap-2 text-center pt-1">
+                <div class="rounded-lg bg-slate-50 p-2">
+                  <div class="text-[11px] text-slate-500">Diperiksa</div>
+                  <div class="text-base font-bold text-slate-900">${roomStats.count}</div>
+                </div>
+                <div class="rounded-lg bg-slate-50 p-2">
+                  <div class="text-[11px] text-slate-500">Avg RSSI</div>
+                  <div class="text-base font-bold text-slate-900">${roomStats.count ? `${roomStats.avgRssi.toFixed(1)}` : '-'}</div>
+                </div>
+                <div class="rounded-lg bg-slate-50 p-2">
+                  <div class="text-[11px] text-slate-500">SLA</div>
+                  <div class="text-base font-bold text-emerald-700">${roomStats.count ? `${roomStats.compliancePct}%` : '-'}</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="rounded-xl border border-slate-200 p-4 space-y-2">
+              <div class="flex items-center justify-between">
+                <h3 class="text-sm font-bold text-slate-900">Area Publik & Meeting (Public Area)</h3>
+                <span class="text-xs font-semibold text-sky-700">Target ≥ 150 Mbps & RSSI ≥ -60 dBm</span>
+              </div>
+              <div class="grid grid-cols-3 gap-2 text-center pt-1">
+                <div class="rounded-lg bg-slate-50 p-2">
+                  <div class="text-[11px] text-slate-500">Diperiksa</div>
+                  <div class="text-base font-bold text-slate-900">${pubStats.count}</div>
+                </div>
+                <div class="rounded-lg bg-slate-50 p-2">
+                  <div class="text-[11px] text-slate-500">Avg RSSI</div>
+                  <div class="text-base font-bold text-slate-900">${pubStats.count ? `${pubStats.avgRssi.toFixed(1)}` : '-'}</div>
+                </div>
+                <div class="rounded-lg bg-slate-50 p-2">
+                  <div class="text-[11px] text-slate-500">SLA</div>
+                  <div class="text-base font-bold text-emerald-700">${pubStats.count ? `${pubStats.compliancePct}%` : '-'}</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto rounded-xl border border-slate-200">
+            <table class="min-w-full divide-y divide-slate-200 text-xs sm:text-sm">
+              <thead class="bg-slate-50 text-slate-600">
+                <tr>
+                  <th class="px-3 py-2.5 text-left font-semibold">Area / Kamar</th>
+                  <th class="px-3 py-2.5 text-left font-semibold">Kategori</th>
+                  <th class="px-3 py-2.5 text-right font-semibold">Clients</th>
+                  <th class="px-3 py-2.5 text-right font-semibold">Throughput</th>
+                  <th class="px-3 py-2.5 text-center font-semibold">Status SLA</th>
+                  <th class="px-3 py-2.5 text-left font-semibold">Petugas</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100 bg-white">
+                ${filtered.length ? filtered.map((row) => `
+                  <tr class="hover:bg-slate-50/70">
+                    <td class="px-3 py-2.5 font-semibold text-slate-900">${escapeHtml(row.areaName)}</td>
+                    <td class="px-3 py-2.5 text-slate-600">${escapeHtml(row.areaType)}</td>
+                    <td class="px-3 py-2.5 text-right tabular-nums">${formatThousand(row.clientsConnected || 0)}</td>
+                    <td class="px-3 py-2.5 text-right font-semibold text-sky-700 tabular-nums">${escapeHtml(row.throughputMbps)} Mbps</td>
+                    <td class="px-3 py-2.5 text-center">
+                      <span class="rounded-full border px-2.5 py-0.5 text-xs font-medium ${row.healthBadgeClass || getBadgeClassByHealth(row.healthStatus)}">${escapeHtml(row.healthStatus || 'Tercatat')}</span>
+                    </td>
+                    <td class="px-3 py-2.5 text-xs text-slate-600">${escapeHtml(row.pic || '-')}</td>
+                  </tr>
+                `).join('') : `
+                  <tr><td colspan="6" class="px-4 py-8 text-center text-sm text-slate-500">Belum ada data inspeksi untuk periode ini.</td></tr>
+                `}
+              </tbody>
+            </table>
+          </div>
+        `;
+      }
+
+      if (wifiReportCategory === 'area_audit') {
+        const roomsRows = filtered.filter((r) => r.areaType === 'Rooms');
+        const pubRows = filtered.filter((r) => r.areaType === 'Public Area');
+        const renderGroupRows = (rows, groupLabel) => rows.length ? rows.map((row) => {
+          const previewImg = row.imageUrl || row.imageDataUrl;
+          return `
+            <tr class="hover:bg-slate-50/70">
+              <td class="px-3 py-2.5 text-xs font-semibold text-slate-500">${escapeHtml(groupLabel)}</td>
+              <td class="px-3 py-2.5 font-semibold text-slate-900">${escapeHtml(row.areaName)}</td>
+              <td class="px-3 py-2.5 text-xs text-slate-500 tabular-nums">${escapeHtml(normalizeDateToIso(row.date))} ${escapeHtml(row.time)}</td>
+              <td class="px-3 py-2.5 text-right font-mono text-xs tabular-nums">${escapeHtml(row.rssi)}</td>
+              <td class="px-3 py-2.5 text-right tabular-nums">${row.snr !== '' ? `${escapeHtml(row.snr)} dB` : '-'}</td>
+              <td class="px-3 py-2.5 text-right font-semibold text-sky-700 tabular-nums">${escapeHtml(row.throughputMbps)} Mbps</td>
+              <td class="px-3 py-2.5 text-center">
+                <span class="rounded-full border px-2.5 py-0.5 text-xs font-medium ${row.healthBadgeClass || getBadgeClassByHealth(row.healthStatus)}">${escapeHtml(row.healthStatus || 'Tercatat')}</span>
+              </td>
+              <td class="px-3 py-2.5 text-center">
+                ${previewImg
+                  ? `<button type="button" data-preview-img="${escapeHtml(previewImg)}" data-preview-title="${escapeHtml(row.areaName + ' • ' + normalizeDateToIso(row.date))}" class="inline-flex items-center">
+                      <img src="${escapeHtml(previewImg)}" alt="AP Status" class="h-9 w-12 object-cover rounded-lg border border-slate-200" />
+                    </button>`
+                  : `<span class="text-xs text-slate-400">-</span>`
+                }
+              </td>
+            </tr>
+          `;
+        }).join('') : `
+          <tr><td colspan="8" class="px-4 py-4 text-center text-xs text-slate-500">Tidak ada data ${escapeHtml(groupLabel)} pada periode ini.</td></tr>
+        `;
+
+        return `
+          <div class="overflow-x-auto rounded-xl border border-slate-200">
+            <table class="min-w-full divide-y divide-slate-200 text-xs sm:text-sm">
+              <thead class="bg-slate-50 text-slate-600">
+                <tr>
+                  <th class="px-3 py-2.5 text-left font-semibold">Segmen</th>
+                  <th class="px-3 py-2.5 text-left font-semibold">Area / Kamar</th>
+                  <th class="px-3 py-2.5 text-left font-semibold">Waktu</th>
+                  <th class="px-3 py-2.5 text-right font-semibold">RSSI</th>
+                  <th class="px-3 py-2.5 text-right font-semibold">SNR</th>
+                  <th class="px-3 py-2.5 text-right font-semibold">Throughput</th>
+                  <th class="px-3 py-2.5 text-center font-semibold">Status</th>
+                  <th class="px-3 py-2.5 text-center font-semibold">Bukti</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100 bg-white">
+                ${renderGroupRows(roomsRows, 'Rooms')}
+                ${renderGroupRows(pubRows, 'Public Area')}
+              </tbody>
+            </table>
+          </div>
+        `;
+      }
+
+      if (wifiReportCategory === 'exception') {
+        return `
+          <div class="overflow-x-auto rounded-xl border border-slate-200">
+            <table class="min-w-full divide-y divide-slate-200 text-xs sm:text-sm">
+              <thead class="bg-rose-50/70 text-slate-700">
+                <tr>
+                  <th class="px-3 py-2.5 text-left font-semibold">Tanggal & Jam</th>
+                  <th class="px-3 py-2.5 text-left font-semibold">Area</th>
+                  <th class="px-3 py-2.5 text-right font-semibold">RSSI / SNR</th>
+                  <th class="px-3 py-2.5 text-right font-semibold">Throughput</th>
+                  <th class="px-3 py-2.5 text-center font-semibold">Prioritas</th>
+                  <th class="px-3 py-2.5 text-left font-semibold">Rekomendasi Tindak Lanjut</th>
+                  <th class="px-3 py-2.5 text-left font-semibold">PIC</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100 bg-white">
+                ${filtered.length ? filtered.map((row) => `
+                  <tr class="hover:bg-slate-50/70">
+                    <td class="px-3 py-2.5 tabular-nums whitespace-nowrap">${escapeHtml(normalizeDateToIso(row.date))} <span class="text-slate-500">${escapeHtml(row.time)}</span></td>
+                    <td class="px-3 py-2.5">
+                      <div class="font-semibold text-slate-900">${escapeHtml(row.areaName)}</div>
+                      <div class="text-[11px] text-slate-500">${escapeHtml(row.areaType)}</div>
+                    </td>
+                    <td class="px-3 py-2.5 text-right font-mono text-xs tabular-nums">${escapeHtml(row.rssi)} / ${row.snr !== '' ? `${escapeHtml(row.snr)}dB` : '-'}</td>
+                    <td class="px-3 py-2.5 text-right font-semibold text-rose-700 tabular-nums">${escapeHtml(row.throughputMbps)} Mbps</td>
+                    <td class="px-3 py-2.5 text-center">
+                      <span class="rounded-full border px-2.5 py-0.5 text-xs font-medium ${row.healthBadgeClass || getBadgeClassByHealth(row.healthStatus)}">${escapeHtml(row.healthStatus)}</span>
+                    </td>
+                    <td class="px-3 py-2.5 text-xs text-slate-700">${escapeHtml(getActionRecommendation(row))}</td>
+                    <td class="px-3 py-2.5 text-xs text-slate-600 whitespace-nowrap">${escapeHtml(row.pic || '-')}</td>
+                  </tr>
+                `).join('') : `
+                  <tr><td colspan="7" class="px-4 py-8 text-center text-sm text-emerald-700 font-medium">Seluruh area pada periode ini dalam kondisi Optimal — tidak ada exception.</td></tr>
+                `}
+              </tbody>
+            </table>
+          </div>
+        `;
+      }
+
+      // Default: 'sla'
+      return `
+        <div class="overflow-x-auto rounded-xl border border-slate-200">
+          <table class="min-w-full divide-y divide-slate-200 text-xs sm:text-sm">
+            <thead class="bg-slate-50 text-slate-600">
+              <tr>
+                <th class="px-3 py-2.5 text-left font-semibold">Date & Time</th>
+                <th class="px-3 py-2.5 text-left font-semibold">Area</th>
+                <th class="px-3 py-2.5 text-right font-semibold">Clients</th>
+                <th class="px-3 py-2.5 text-right font-semibold">RSSI</th>
+                <th class="px-3 py-2.5 text-right font-semibold">SNR</th>
+                <th class="px-3 py-2.5 text-right font-semibold">Throughput</th>
+                <th class="px-3 py-2.5 text-center font-semibold">Status</th>
+                <th class="px-3 py-2.5 text-left font-semibold">Petugas</th>
+                <th class="px-3 py-2.5 text-center font-semibold">AP Status Img</th>
+                <th class="no-print px-3 py-2.5 text-right font-semibold">Aksi</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 bg-white">
+              ${filtered.length ? filtered.map((row) => {
+                const previewImg = row.imageUrl || row.imageDataUrl;
+                const isoDate = normalizeDateToIso(row.date);
+                return `
+                  <tr class="hover:bg-slate-50/70">
+                    <td class="px-3 py-2.5 tabular-nums whitespace-nowrap">${escapeHtml(isoDate)} <span class="text-slate-500">${escapeHtml(row.time)}</span></td>
+                    <td class="px-3 py-2.5">
+                      <div class="font-semibold text-slate-900">${escapeHtml(row.areaName)}</div>
+                      <div class="text-[11px] text-slate-500">${escapeHtml(row.areaType)}</div>
+                    </td>
+                    <td class="px-3 py-2.5 text-right tabular-nums">${formatThousand(row.clientsConnected || 0)}</td>
+                    <td class="px-3 py-2.5 text-right font-mono text-xs tabular-nums">${escapeHtml(row.rssi)}</td>
+                    <td class="px-3 py-2.5 text-right tabular-nums">${row.snr !== '' ? `${escapeHtml(row.snr)} dB` : '-'}</td>
+                    <td class="px-3 py-2.5 text-right font-semibold text-sky-700 tabular-nums">${escapeHtml(row.throughputMbps)} Mbps</td>
+                    <td class="px-3 py-2.5 text-center">
+                      <span class="rounded-full border px-2.5 py-0.5 text-xs font-medium ${row.healthBadgeClass || getBadgeClassByHealth(row.healthStatus)}">
+                        ${escapeHtml(row.healthStatus || 'Tercatat')}
+                      </span>
+                    </td>
+                    <td class="px-3 py-2.5 text-xs text-slate-600 whitespace-nowrap">${escapeHtml(row.pic || '-')}</td>
+                    <td class="px-3 py-2.5 text-center">
+                      ${previewImg
+                        ? `<button type="button" data-preview-img="${escapeHtml(previewImg)}" data-preview-title="${escapeHtml(row.areaName + ' • ' + isoDate + ' ' + row.time)}" class="group inline-flex flex-col items-center gap-1">
+                            <img src="${escapeHtml(previewImg)}" alt="${escapeHtml(row.imageFileName || 'AP Status')}" class="h-10 w-14 object-cover rounded-lg border border-slate-200 group-hover:ring-2 group-hover:ring-sky-400 transition" />
+                          </button>`
+                        : `<span class="text-xs text-slate-500">${escapeHtml(row.imageFileName || '-')}</span>`
+                      }
+                    </td>
+                    <td class="no-print px-3 py-2.5 text-right">
+                      <button type="button" data-delete-wifi-insp="${row.id}" title="Hapus log" class="rounded-lg p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition">
+                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                      </button>
+                    </td>
+                  </tr>
+                `;
+              }).join('') : `
+                <tr>
+                  <td colspan="10" class="px-4 py-8 text-center text-sm text-slate-500">
+                    Belum ada data inspeksi WiFi untuk filter periode ini.
+                  </td>
+                </tr>
+              `}
+            </tbody>
+          </table>
+        </div>
+      `;
     }
 
     function renderWifiView() {
       const filtered = getFilteredWifiInspections();
       const summary = calcWifiSummary(filtered);
+      const activeCatObj = REPORT_CATEGORIES.find((c) => c.id === wifiReportCategory) || REPORT_CATEGORIES[0];
 
       return `
         <section class="bg-white rounded-2xl border border-slate-200/90 p-5 space-y-4 print-shadow-none">
           <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
             <div>
-              <h2 class="text-lg font-bold text-slate-900">WiFi Site Survey & AP Inspection Report (2026–2027)</h2>
-              <p class="text-xs text-slate-500">Rekap laporan harian & bulanan RSSI, SNR, client, throughput, dan bukti AP Status Page dari Google Sheets.</p>
+              <h2 class="text-lg font-bold text-slate-900">IT Operations & WiFi SLA Report • Hotel Bintang 4</h2>
+              <p class="text-xs text-slate-500">${escapeHtml(activeCatObj.desc)}</p>
             </div>
             <div class="no-print flex flex-wrap items-center gap-2">
               <span class="rounded-full bg-sky-50 text-sky-700 border border-sky-200 px-3 py-1 text-xs font-semibold">
@@ -1411,6 +1765,26 @@
                 <span>Buka WiFi Form</span>
               </button>
             </div>
+          </div>
+
+          <!-- Pilihan Opsi Jenis Report Standar Hotel Bintang 4 -->
+          <div class="no-print flex flex-wrap items-center gap-2">
+            ${REPORT_CATEGORIES.map((cat) => {
+              const active = wifiReportCategory === cat.id;
+              return `
+                <button
+                  type="button"
+                  data-wf-category="${cat.id}"
+                  class="rounded-xl px-3.5 py-2 text-xs font-semibold border transition ${
+                    active
+                      ? 'bg-sky-600 text-white border-sky-600 shadow-xs'
+                      : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                  }"
+                >
+                  ${escapeHtml(cat.label)}
+                </button>
+              `;
+            }).join('')}
           </div>
 
           <div class="flex flex-wrap items-center justify-between gap-3">
@@ -1428,7 +1802,7 @@
                 ? `<input id="wfFilterDate" type="date" value="${escapeHtml(wifiFilterDate)}" class="rounded-xl border border-slate-300 px-3 py-1.5 text-xs sm:text-sm" />`
                 : `<input id="wfFilterMonth" type="month" value="${escapeHtml(wifiFilterMonth)}" class="rounded-xl border border-slate-300 px-3 py-1.5 text-xs sm:text-sm" />`
               }
-              <select id="wfFilterArea" class="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs sm:text-sm">
+              <select id="wfFilterArea" ${wifiReportCategory === 'area_audit' ? 'disabled' : ''} class="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs sm:text-sm disabled:opacity-50">
                 <option value="ALL" ${wifiFilterAreaType === 'ALL' ? 'selected' : ''}>Semua Area</option>
                 <option value="Rooms" ${wifiFilterAreaType === 'Rooms' ? 'selected' : ''}>Rooms</option>
                 <option value="Public Area" ${wifiFilterAreaType === 'Public Area' ? 'selected' : ''}>Public Area</option>
@@ -1463,67 +1837,7 @@
             </div>
           </div>
 
-          <div class="overflow-x-auto rounded-xl border border-slate-200">
-            <table class="min-w-full divide-y divide-slate-200 text-xs sm:text-sm">
-              <thead class="bg-slate-50 text-slate-600">
-                <tr>
-                  <th class="px-3 py-2.5 text-left font-semibold">Date & Time</th>
-                  <th class="px-3 py-2.5 text-left font-semibold">Area</th>
-                  <th class="px-3 py-2.5 text-right font-semibold">Clients</th>
-                  <th class="px-3 py-2.5 text-right font-semibold">RSSI</th>
-                  <th class="px-3 py-2.5 text-right font-semibold">SNR</th>
-                  <th class="px-3 py-2.5 text-right font-semibold">Throughput</th>
-                  <th class="px-3 py-2.5 text-center font-semibold">Status</th>
-                  <th class="px-3 py-2.5 text-left font-semibold">Petugas</th>
-                  <th class="px-3 py-2.5 text-center font-semibold">AP Status Img</th>
-                  <th class="no-print px-3 py-2.5 text-right font-semibold">Aksi</th>
-                </tr>
-              </thead>
-              <tbody class="divide-y divide-slate-100 bg-white">
-                ${filtered.length ? filtered.map((row) => {
-                  const previewImg = row.imageUrl || row.imageDataUrl;
-                  return `
-                    <tr class="hover:bg-slate-50/70">
-                      <td class="px-3 py-2.5 tabular-nums whitespace-nowrap">${escapeHtml(row.date)} <span class="text-slate-500">${escapeHtml(row.time)}</span></td>
-                      <td class="px-3 py-2.5">
-                        <div class="font-semibold text-slate-900">${escapeHtml(row.areaName)}</div>
-                        <div class="text-[11px] text-slate-500">${escapeHtml(row.areaType)}</div>
-                      </td>
-                      <td class="px-3 py-2.5 text-right tabular-nums">${formatThousand(row.clientsConnected || 0)}</td>
-                      <td class="px-3 py-2.5 text-right font-mono text-xs tabular-nums">${escapeHtml(row.rssi)}</td>
-                      <td class="px-3 py-2.5 text-right tabular-nums">${row.snr !== '' ? `${escapeHtml(row.snr)} dB` : '-'}</td>
-                      <td class="px-3 py-2.5 text-right font-semibold text-sky-700 tabular-nums">${escapeHtml(row.throughputMbps)} Mbps</td>
-                      <td class="px-3 py-2.5 text-center">
-                        <span class="rounded-full border px-2.5 py-0.5 text-xs font-medium ${row.healthBadgeClass || 'bg-slate-100 text-slate-700 border-slate-200'}">
-                          ${escapeHtml(row.healthStatus || 'Tercatat')}
-                        </span>
-                      </td>
-                      <td class="px-3 py-2.5 text-xs text-slate-600 whitespace-nowrap">${escapeHtml(row.pic || '-')}</td>
-                      <td class="px-3 py-2.5 text-center">
-                        ${previewImg
-                          ? `<button type="button" data-preview-img="${escapeHtml(previewImg)}" data-preview-title="${escapeHtml(row.areaName + ' • ' + row.date + ' ' + row.time)}" class="group inline-flex flex-col items-center gap-1">
-                              <img src="${escapeHtml(previewImg)}" alt="${escapeHtml(row.imageFileName || 'AP Status')}" class="h-10 w-14 object-cover rounded-lg border border-slate-200 group-hover:ring-2 group-hover:ring-sky-400 transition" />
-                            </button>`
-                          : `<span class="text-xs text-slate-500">${escapeHtml(row.imageFileName || '-')}</span>`
-                        }
-                      </td>
-                      <td class="no-print px-3 py-2.5 text-right">
-                        <button type="button" data-delete-wifi-insp="${row.id}" title="Hapus log" class="rounded-lg p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition">
-                          <i data-lucide="trash-2" class="w-4 h-4"></i>
-                        </button>
-                      </td>
-                    </tr>
-                  `;
-                }).join('') : `
-                  <tr>
-                    <td colspan="10" class="px-4 py-8 text-center text-sm text-slate-500">
-                      Belum ada data inspeksi WiFi untuk filter periode ini.
-                    </td>
-                  </tr>
-                `}
-              </tbody>
-            </table>
-          </div>
+          ${renderWifiCategoryBody(filtered, summary)}
         </section>
       `;
     }
@@ -1552,7 +1866,7 @@
           <form id="wifiInspectionForm" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             <div>
               <label for="wfDate" class="block text-xs font-semibold text-slate-700 mb-1">Date <span class="text-rose-600">*</span></label>
-              <input id="wfDate" type="date" required value="${escapeHtml(state.meta.tanggal || TODAY_ISO)}" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-sky-500 focus:outline-none" />
+              <input id="wfDate" type="date" required value="${escapeHtml(normalizeDateToIso(state.meta.tanggal || TODAY_ISO))}" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-sky-500 focus:outline-none" />
             </div>
 
             <div>
@@ -1629,6 +1943,13 @@
 
     function bindWifiInspectionEvents() {
       pendingWifiImageData = '';
+
+      document.querySelectorAll('[data-wf-category]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          wifiReportCategory = btn.getAttribute('data-wf-category') || 'sla';
+          renderAll();
+        });
+      });
 
       document.getElementById('wfRefreshSheetsBtn')?.addEventListener('click', () => {
         syncFromSheets(true);
@@ -1809,11 +2130,12 @@
           showToast('Tidak ada data untuk di-export pada periode ini.', 'info');
           return;
         }
-        const header = ['Date', 'Time', 'AreaType', 'AreaName', 'ClientsConnected', 'RSSI', 'SNR_dB', 'Throughput_Mbps', 'Status', 'PIC', 'ImageFile', 'ImageURL'];
+        const header = ['ReportCategory', 'Date', 'Time', 'AreaType', 'AreaName', 'ClientsConnected', 'RSSI', 'SNR_dB', 'Throughput_Mbps', 'Status', 'ActionRecommendation', 'PIC', 'ImageFile', 'ImageURL'];
         const lines = [
           header.join(','),
           ...rows.map((r) => [
-            r.date,
+            `"${wifiReportCategory}"`,
+            normalizeDateToIso(r.date),
             r.time,
             `"${r.areaType}"`,
             `"${String(r.areaName).replace(/"/g, '""')}"`,
@@ -1822,6 +2144,7 @@
             r.snr,
             r.throughputMbps,
             `"${r.healthStatus}"`,
+            `"${String(getActionRecommendation(r)).replace(/"/g, '""')}"`,
             `"${String(r.pic || '').replace(/"/g, '""')}"`,
             `"${String(r.imageFileName || '').replace(/"/g, '""')}"`,
             `"${String(r.imageUrl || '').replace(/"/g, '""')}"`,
@@ -1832,10 +2155,10 @@
         const a = document.createElement('a');
         const periodTag = wifiReportMode === 'daily' ? wifiFilterDate : wifiFilterMonth;
         a.href = url;
-        a.download = `wifi-report-${wifiReportMode}-${periodTag || 'all'}.csv`;
+        a.download = `aston-tpi-${wifiReportCategory}-${wifiReportMode}-${periodTag || 'all'}.csv`;
         a.click();
         URL.revokeObjectURL(url);
-        showToast('File CSV report WiFi berhasil diunduh.');
+        showToast('File CSV report berhasil diunduh.');
       });
 
       document.querySelectorAll('[data-delete-wifi-insp]').forEach((btn) => {
@@ -2617,7 +2940,6 @@
 
         let matched = findUserMatch();
 
-        // Jika tidak cocok di lokal, tarik data user terbaru dari Google Sheets lalu cek ulang
         if (!matched && isSheetsConfigured()) {
           await syncFromSheets(false);
           matched = findUserMatch();
@@ -2664,8 +2986,8 @@
       document.getElementById('cancelMetaBtn')?.addEventListener('click', () => metaEditPanel?.classList.add('hidden'));
 
       document.getElementById('saveMetaBtn')?.addEventListener('click', async () => {
-        state.meta.tanggal = document.getElementById('inputMetaTanggal').value || state.meta.tanggal;
-        state.meta.praIsiDari = document.getElementById('inputMetaPraIsi').value || state.meta.praIsiDari;
+        state.meta.tanggal = normalizeDateToIso(document.getElementById('inputMetaTanggal').value || state.meta.tanggal);
+        state.meta.praIsiDari = normalizeDateToIso(document.getElementById('inputMetaPraIsi').value || state.meta.praIsiDari);
         state.meta.pengisi = document.getElementById('inputMetaPengisi').value || state.meta.pengisi;
         saveState();
         metaEditPanel?.classList.add('hidden');
