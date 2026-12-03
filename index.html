@@ -231,7 +231,7 @@
     // 1. KONFIGURASI GOOGLE SHEETS, SLA WIFI (TANPA SNR), HAK AKSES & DATA AWAL
     // =========================================================================
     const SHEETS_API_URL = 'https://script.google.com/macros/s/AKfycbzbWzdnb8txeFvj7RkAcayuTFJ1sBkviFmpIc7GAiyoLWpJMOzMXrH-dJPhuMGmekErUg/exec';
-    const STORAGE_KEY = 'it_ops_report_v12_aston_tanjungpinang';
+    const STORAGE_KEY = 'it_ops_report_v13_aston_tanjungpinang';
 
     const WIFI_SLA_CONFIG = {
       'Public Area': {
@@ -328,7 +328,7 @@
       wifiInspections: [
         {
           id: 901,
-          date: '2026-12-01',
+          date: '2026-12-03',
           time: '08:18',
           areaType: 'Public Area',
           areaName: 'Lobby Utama',
@@ -385,7 +385,7 @@
     let showTransferTable = false;
 
     let wifiReportCategory = 'sla';
-    let wifiReportMode = 'monthly';
+    let wifiReportMode = 'daily';
     let wifiFilterDate = TODAY_ISO;
     let wifiFilterMonth = '2026-12';
     let wifiFilterFromDate = '2026-12-01';
@@ -646,19 +646,38 @@
       }
     }
 
+    function formatLocalDateObj(d) {
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    // Perbaikan parsing tanggal:
+    // 1. Jika string ISO dengan waktu UTC (2026-12-02T17:00:00.000Z), konversi ke waktu lokal browser (WIB -> 2026-12-03).
+    // 2. Jika format garis miring DD/MM/YYYY (misal 03/12/2026 = 3 Desember 2026), baca DD sebagai hari dan MM sebagai bulan.
     function normalizeDateToIso(val) {
       if (!val) return TODAY_ISO;
       if (val instanceof Date && !Number.isNaN(val.getTime())) {
-        const y = val.getFullYear();
-        const m = String(val.getMonth() + 1).padStart(2, '0');
-        const d = String(val.getDate()).padStart(2, '0');
-        return `${y}-${m}-${d}`;
+        return formatLocalDateObj(val);
       }
       const str = String(val).trim();
-      const isoMatch = str.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+
+      // ISO Timestamp dengan waktu (misal: 2026-12-02T17:00:00.000Z dari Google Sheets Date)
+      if (/^\d{4}-\d{2}-\d{2}T/.test(str)) {
+        const dt = new Date(str);
+        if (!Number.isNaN(dt.getTime())) {
+          return formatLocalDateObj(dt);
+        }
+      }
+
+      // Format murni YYYY-MM-DD
+      const isoMatch = str.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
       if (isoMatch) {
         return `${isoMatch[1]}-${isoMatch[2].padStart(2, '0')}-${isoMatch[3].padStart(2, '0')}`;
       }
+
+      // Format slash atau strip (DD/MM/YYYY atau YYYY/MM/DD)
       const slashParts = str.split(/[/-]/);
       if (slashParts.length === 3) {
         const p0 = Number(slashParts[0]);
@@ -668,17 +687,17 @@
           if (String(slashParts[0]).length === 4) {
             return `${p0}-${String(p1).padStart(2, '0')}-${String(p2).padStart(2, '0')}`;
           }
-          const month = p0 > 12 ? p1 : p0;
-          const day = p0 > 12 ? p0 : p1;
+          // Format Indonesia DD/MM/YYYY (contoh: 03/12/2026 -> 3 Des 2026).
+          // Jika p1 > 12 (format US MM/DD/YYYY seperti 12/25/2026), otomatis tukar.
+          const day = p1 > 12 ? p1 : p0;
+          const month = p1 > 12 ? p0 : p1;
           return `${p2}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
         }
       }
+
       const parsed = new Date(str);
       if (!Number.isNaN(parsed.getTime())) {
-        const y = parsed.getFullYear();
-        const m = String(parsed.getMonth() + 1).padStart(2, '0');
-        const d = String(parsed.getDate()).padStart(2, '0');
-        return `${y}-${m}-${d}`;
+        return formatLocalDateObj(parsed);
       }
       return TODAY_ISO;
     }
@@ -689,8 +708,12 @@
         return `${String(val.getHours()).padStart(2, '0')}:${String(val.getMinutes()).padStart(2, '0')}`;
       }
       const str = String(val).trim();
-      const isoTimeMatch = str.match(/T(\d{2}):(\d{2})/);
-      if (isoTimeMatch) return `${isoTimeMatch[1]}:${isoTimeMatch[2]}`;
+      if (/^\d{4}-\d{2}-\d{2}T/.test(str)) {
+        const dt = new Date(str);
+        if (!Number.isNaN(dt.getTime())) {
+          return `${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')}`;
+        }
+      }
       const hmMatch = str.match(/^(\d{1,2}):(\d{2})/);
       if (hmMatch) return `${hmMatch[1].padStart(2, '0')}:${hmMatch[2]}`;
       return str;
@@ -754,10 +777,6 @@
 
           if (remoteWifi.length > 0) {
             state.wifiInspections = remoteWifi.reverse();
-            if (!remoteWifi.some((x) => x.date.startsWith(wifiFilterMonth))) {
-              wifiFilterDate = remoteWifi[0].date;
-              setMonthlyRangeFromMonth(remoteWifi[0].date.slice(0, 7));
-            }
           }
         }
 
@@ -850,7 +869,7 @@
       const d = Number(parts[2]);
       const y = Number(parts[0]);
       if (Number.isNaN(m) || Number.isNaN(d) || Number.isNaN(y)) return '-';
-      return `${m}/${d}/${y}`;
+      return `${d}/${m}/${y}`;
     }
 
     function formatShortSlashDate(isoStr) {
@@ -1366,7 +1385,7 @@
             action: 'addDaily',
             item: {
               id: newEntry.id,
-              date: formatSlashDate(newEntry.isoDate),
+              date: newEntry.isoDate,
               uniqueClient: newEntry.uniqueClients,
               dataTb: newEntry.dataTransferredTb,
               notes: newEntry.notes,
