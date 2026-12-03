@@ -212,8 +212,53 @@
         </div>
       </header>
 
-      <!-- Konten Halaman Dinamis (tanpa blok metadata tanggal/pra-isi/pengisi) -->
+      <!-- Konten Halaman Dinamis -->
       <main class="flex-1 p-4 sm:p-6 max-w-6xl w-full mx-auto space-y-5">
+
+        <!-- Kartu Metadata Atas -->
+        <section aria-label="Informasi Laporan" class="bg-white rounded-2xl border border-slate-200/90 p-4 sm:p-5 print-shadow-none">
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-4">
+            <div class="rounded-xl border border-slate-200/90 bg-slate-50/50 px-4 py-3">
+              <div class="text-[11px] font-semibold tracking-wider uppercase text-slate-500">TANGGAL</div>
+              <div id="metaTanggal" class="mt-1 text-base sm:text-lg font-bold text-slate-900 tabular-nums">12/1/2026</div>
+            </div>
+
+            <div class="rounded-xl border border-slate-200/90 bg-slate-50/50 px-4 py-3">
+              <div class="text-[11px] font-semibold tracking-wider uppercase text-slate-500">PRA-ISI DARI</div>
+              <div id="metaPraIsiDari" class="mt-1 text-base sm:text-lg font-bold text-slate-900 tabular-nums">11/30/2026</div>
+            </div>
+
+            <div class="rounded-xl border border-slate-200/90 bg-slate-50/50 px-4 py-3 flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <div class="text-[11px] font-semibold tracking-wider uppercase text-slate-500">PENGISI</div>
+                <div id="metaPengisi" class="mt-1 text-base sm:text-lg font-bold text-slate-900 truncate">-</div>
+              </div>
+              <button id="editMetaBtn" type="button" title="Ubah nama pengisi atau tanggal" class="no-print shrink-0 rounded-lg p-2 text-slate-500 hover:bg-slate-200/70 hover:text-slate-800 transition">
+                <i data-lucide="pencil" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </div>
+
+          <div id="metaEditPanel" class="no-print hidden mt-4 pt-4 border-t border-slate-200 grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
+            <div>
+              <label for="inputMetaTanggal" class="block text-xs font-medium text-slate-600 mb-1">Tanggal Laporan</label>
+              <input id="inputMetaTanggal" type="date" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-sky-500 focus:outline-none" />
+            </div>
+            <div>
+              <label for="inputMetaPraIsi" class="block text-xs font-medium text-slate-600 mb-1">Pra-Isi Dari</label>
+              <input id="inputMetaPraIsi" type="date" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-sky-500 focus:outline-none" />
+            </div>
+            <div>
+              <label for="inputMetaPengisi" class="block text-xs font-medium text-slate-600 mb-1">Nama Pengisi</label>
+              <select id="inputMetaPengisi" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:border-sky-500 focus:outline-none"></select>
+            </div>
+            <div class="flex gap-2">
+              <button id="saveMetaBtn" type="button" class="flex-1 rounded-xl bg-sky-600 px-4 py-2 text-sm font-medium text-white hover:bg-sky-700 transition">Simpan</button>
+              <button id="cancelMetaBtn" type="button" class="rounded-xl border border-slate-300 px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 transition">Batal</button>
+            </div>
+          </div>
+        </section>
+
         <div id="viewContainer" class="space-y-5"></div>
       </main>
 
@@ -231,11 +276,11 @@
     // 1. KONFIGURASI GOOGLE SHEETS, SLA WIFI (TANPA SNR), HAK AKSES & DATA AWAL
     // =========================================================================
     const SHEETS_API_URL = 'https://script.google.com/macros/s/AKfycbzbWzdnb8txeFvj7RkAcayuTFJ1sBkviFmpIc7GAiyoLWpJMOzMXrH-dJPhuMGmekErUg/exec';
-    const STORAGE_KEY = 'it_ops_report_v9_aston_tanjungpinang';
+    const STORAGE_KEY = 'it_ops_report_v8_aston_tanjungpinang';
 
     // rssiOnly: true -> penilaian status mengacu murni ke RSSI (tanpa melihat SNR)
-    // RSSI >= -60 dBm = Optimal
-    // RSSI >= -67 dBm = Perlu Pantau
+    // RSSI >= -60 dBm (lebih dekat ke 0 / lebih kuat dari -60) = Optimal
+    // RSSI >= -67 dBm (antara -67 s.d. -60 dBm) = Perlu Pantau
     // RSSI < -67 dBm = Perlu Tindakan
     const WIFI_SLA_CONFIG = {
       'Public Area': {
@@ -278,7 +323,7 @@
       'IT Trainee': ['dashboard', 'activity', 'wifi', 'wifi-form'],
     };
 
-    const TODAY_ISO = '2026-12-03';
+    const TODAY_ISO = '2026-12-01';
 
     const DEFAULT_STATE = {
       activeTab: 'wifi',
@@ -299,21 +344,26 @@
           allowedMenus: [...ALL_MENU_IDS],
         },
       ],
+      meta: {
+        tanggal: TODAY_ISO,
+        praIsiDari: '2026-11-30',
+        pengisi: 'Ian Avilino',
+      },
       dailyLogs: [
-        { id: 1, dateLabel: '4/11',  isoDate: '2026-11-04', uniqueClients: 1349, dataTransferredTb: 1.62, notes: 'Operasional Aston Tanjungpinang normal', createdBy: 'Ian Avilino' },
-        { id: 2, dateLabel: '5/11',  isoDate: '2026-11-05', uniqueClients: 1368, dataTransferredTb: 1.47, notes: 'Bandwidth stabil, tidak ada gangguan', createdBy: 'Ian Avilino' },
-        { id: 3, dateLabel: '6/11',  isoDate: '2026-11-06', uniqueClients: 1436, dataTransferredTb: 1.58, notes: 'Meeting room & banquet berjalan lancar', createdBy: 'Ian Avilino' },
-        { id: 4, dateLabel: '9/11',  isoDate: '2026-11-09', uniqueClients: 1376, dataTransferredTb: 1.74, notes: 'Backup harian PMS & database tuntas', createdBy: 'Ian Avilino' },
-        { id: 5, dateLabel: '11/11', isoDate: '2026-11-11', uniqueClients: 1400, dataTransferredTb: 1.54, notes: 'Pengecekan UPS & suhu server room', createdBy: 'Ian Avilino' },
-        { id: 6, dateLabel: '12/11', isoDate: '2026-11-12', uniqueClients: 1362, dataTransferredTb: 1.66, notes: 'Traffic tamu normal', createdBy: 'Ian Avilino' },
-        { id: 7, dateLabel: '13/11', isoDate: '2026-11-13', uniqueClients: 1410, dataTransferredTb: 1.56, notes: 'Akhir pekan aman, jaringan optimal', createdBy: 'Ian Avilino' },
-        { id: 8, dateLabel: '16/11', isoDate: '2026-11-16', uniqueClients: 1143, dataTransferredTb: 1.24, notes: 'Traffic pagi cenderung landai', createdBy: 'Ian Avilino' },
-        { id: 9, dateLabel: '17/11', isoDate: '2026-11-17', uniqueClients: 1211, dataTransferredTb: 1.32, notes: 'Update endpoint security workstation', createdBy: 'Ian Avilino' },
-        { id: 10, dateLabel: '19/11', isoDate: '2026-11-19', uniqueClients: 1402, dataTransferredTb: 1.45, notes: 'Kegiatan seminar instansi di hotel', createdBy: 'Ian Avilino' },
-        { id: 11, dateLabel: '21/11', isoDate: '2026-11-21', uniqueClients: 1392, dataTransferredTb: 1.66, notes: 'Lonjakan transfer data malam hari', createdBy: 'Ian Avilino' },
-        { id: 12, dateLabel: '23/11', isoDate: '2026-11-23', uniqueClients: 1238, dataTransferredTb: 1.42, notes: 'Monitoring AP lobby & restoran', createdBy: 'Ian Avilino' },
-        { id: 13, dateLabel: '26/11', isoDate: '2026-11-26', uniqueClients: 1666, dataTransferredTb: 1.72, notes: 'Puncak unique client periode ini', createdBy: 'Ian Avilino' },
-        { id: 14, dateLabel: '27/11', isoDate: '2026-11-27', uniqueClients: 1528, dataTransferredTb: 1.37, notes: 'Input laporan harian', createdBy: 'Ian Avilino' },
+        { id: 1, dateLabel: '4/11',  isoDate: '2026-11-04', uniqueClients: 1349, dataTransferredTb: 1.62, notes: 'Operasional Aston Tanjungpinang normal' },
+        { id: 2, dateLabel: '5/11',  isoDate: '2026-11-05', uniqueClients: 1368, dataTransferredTb: 1.47, notes: 'Bandwidth stabil, tidak ada gangguan' },
+        { id: 3, dateLabel: '6/11',  isoDate: '2026-11-06', uniqueClients: 1436, dataTransferredTb: 1.58, notes: 'Meeting room & banquet berjalan lancar' },
+        { id: 4, dateLabel: '9/11',  isoDate: '2026-11-09', uniqueClients: 1376, dataTransferredTb: 1.74, notes: 'Backup harian PMS & database tuntas' },
+        { id: 5, dateLabel: '11/11', isoDate: '2026-11-11', uniqueClients: 1400, dataTransferredTb: 1.54, notes: 'Pengecekan UPS & suhu server room' },
+        { id: 6, dateLabel: '12/11', isoDate: '2026-11-12', uniqueClients: 1362, dataTransferredTb: 1.66, notes: 'Traffic tamu normal' },
+        { id: 7, dateLabel: '13/11', isoDate: '2026-11-13', uniqueClients: 1410, dataTransferredTb: 1.56, notes: 'Akhir pekan aman, jaringan optimal' },
+        { id: 8, dateLabel: '16/11', isoDate: '2026-11-16', uniqueClients: 1143, dataTransferredTb: 1.24, notes: 'Traffic pagi cenderung landai' },
+        { id: 9, dateLabel: '17/11', isoDate: '2026-11-17', uniqueClients: 1211, dataTransferredTb: 1.32, notes: 'Update endpoint security workstation' },
+        { id: 10, dateLabel: '19/11', isoDate: '2026-11-19', uniqueClients: 1402, dataTransferredTb: 1.45, notes: 'Kegiatan seminar instansi di hotel' },
+        { id: 11, dateLabel: '21/11', isoDate: '2026-11-21', uniqueClients: 1392, dataTransferredTb: 1.66, notes: 'Lonjakan transfer data malam hari' },
+        { id: 12, dateLabel: '23/11', isoDate: '2026-11-23', uniqueClients: 1238, dataTransferredTb: 1.42, notes: 'Monitoring AP lobby & restoran' },
+        { id: 13, dateLabel: '26/11', isoDate: '2026-11-26', uniqueClients: 1666, dataTransferredTb: 1.72, notes: 'Puncak unique client periode ini' },
+        { id: 14, dateLabel: '27/11', isoDate: '2026-11-27', uniqueClients: 1528, dataTransferredTb: 1.37, notes: 'Pra-isi laporan jelang akhir bulan' },
       ],
       wifiInspections: [
         {
@@ -354,8 +404,8 @@
         },
       ],
       activities: [
-        { id: 101, time: '03/12 09:20', category: 'Network', title: 'Cek latency ISP utama & link backup Tanjungpinang', status: 'Selesai', pic: 'Ian Avilino' },
-        { id: 102, time: '03/12 08:05', category: 'Server', title: 'Verifikasi backup VM & PMS harian', status: 'Selesai', pic: 'Ian Avilino' },
+        { id: 101, time: '01/12 09:20', category: 'Network', title: 'Cek latency ISP utama & link backup Tanjungpinang', status: 'Selesai', pic: 'Ian Avilino' },
+        { id: 102, time: '01/12 08:05', category: 'Server', title: 'Verifikasi backup VM & PMS harian', status: 'Selesai', pic: 'Ian Avilino' },
       ],
       maintenances: [
         { id: 301, date: '2026-11-25', asset: 'Core Switch & Rack Server Lt. 1', type: 'Preventive', status: 'Selesai', notes: 'Pembersihan debu & kerapian kabel' },
@@ -378,32 +428,10 @@
     let wifiReportMode = 'daily';
     let wifiFilterDate = TODAY_ISO;
     let wifiFilterMonth = '2026-12';
-    let wifiFilterFromDate = '2026-12-01';
-    let wifiFilterToDate = '2026-12-31';
     let wifiFilterAreaType = 'ALL';
     let pendingWifiImageData = '';
     let isSubmittingWifi = false;
     let selectedPermUserId = null;
-
-    function getMonthBounds(monthYm) {
-      const match = String(monthYm || '').match(/^(\d{4})-(\d{2})$/);
-      if (!match) {
-        return { start: '2026-12-01', end: '2026-12-31' };
-      }
-      const year = Number(match[1]);
-      const month = Number(match[2]);
-      const lastDay = new Date(year, month, 0).getDate();
-      const start = `${match[1]}-${match[2]}-01`;
-      const end = `${match[1]}-${match[2]}-${String(lastDay).padStart(2, '0')}`;
-      return { start, end };
-    }
-
-    function setMonthlyRangeFromMonth(monthYm) {
-      wifiFilterMonth = monthYm || '2026-12';
-      const bounds = getMonthBounds(wifiFilterMonth);
-      wifiFilterFromDate = bounds.start;
-      wifiFilterToDate = bounds.end;
-    }
 
     function normalizeMenusList(menus, role) {
       if (Array.isArray(menus)) {
@@ -449,6 +477,13 @@
 
       const isLoggedIn = mergedUsers.length === 0 ? true : Boolean(rawObj?.isLoggedIn ?? true);
 
+      const cleanMeta = {
+        ...DEFAULT_STATE.meta,
+        ...(rawObj?.meta || {}),
+      };
+      cleanMeta.tanggal = normalizeDateToIso(cleanMeta.tanggal);
+      cleanMeta.praIsiDari = normalizeDateToIso(cleanMeta.praIsiDari);
+
       return {
         ...structuredClone(DEFAULT_STATE),
         ...rawObj,
@@ -456,6 +491,7 @@
         users: mergedUsers,
         activeUserId: validActiveUser,
         isLoggedIn,
+        meta: cleanMeta,
         dailyLogs: Array.isArray(rawObj?.dailyLogs) ? rawObj.dailyLogs : structuredClone(DEFAULT_STATE.dailyLogs),
         wifiInspections: Array.isArray(rawObj?.wifiInspections) ? rawObj.wifiInspections : structuredClone(DEFAULT_STATE.wifiInspections),
         activities: Array.isArray(rawObj?.activities) ? rawObj.activities : structuredClone(DEFAULT_STATE.activities),
@@ -494,13 +530,6 @@
 
     function getActiveUser() {
       return state.users.find((u) => u.id === state.activeUserId) || null;
-    }
-
-    function getCurrentUserLabel() {
-      const u = getActiveUser();
-      if (u?.name) return u.name;
-      if (u?.username) return u.username;
-      return 'User';
     }
 
     function isAdminUser(user = getActiveUser()) {
@@ -686,6 +715,13 @@
       return str;
     }
 
+    function getBadgeClassByHealth(status) {
+      if (status === 'Optimal') return 'bg-emerald-50 text-emerald-700 border-emerald-200';
+      if (status === 'Perlu Pantau') return 'bg-amber-50 text-amber-700 border-amber-200';
+      if (status === 'Perlu Tindakan') return 'bg-rose-50 text-rose-700 border-rose-200';
+      return 'bg-slate-100 text-slate-700 border-slate-200';
+    }
+
     async function syncFromSheets(showFeedback = false) {
       if (!isSheetsConfigured()) {
         setSyncDot('ready');
@@ -699,6 +735,14 @@
         const data = await res.json();
         if (!data.ok) throw new Error(data.error || 'Respon Sheets tidak valid');
 
+        if (data.meta) {
+          state.meta = {
+            tanggal: normalizeDateToIso(data.meta.tanggal),
+            praIsiDari: normalizeDateToIso(data.meta.praIsiDari),
+            pengisi: data.meta.pengisi || state.meta.pengisi,
+          };
+        }
+
         if (Array.isArray(data.dailyReports) && data.dailyReports.length > 0) {
           state.dailyLogs = data.dailyReports.map((r, idx) => {
             const iso = normalizeDateToIso(r.date);
@@ -709,7 +753,6 @@
               uniqueClients: Number(r.uniqueClient) || 0,
               dataTransferredTb: Number(r.dataTb) || 0,
               notes: r.notes || '',
-              createdBy: r.createdBy || '',
             };
           });
         }
@@ -746,7 +789,7 @@
             state.wifiInspections = remoteWifi.reverse();
             if (wifiReportMode === 'daily' && !remoteWifi.some((x) => x.date === wifiFilterDate)) {
               wifiFilterDate = remoteWifi[0].date;
-              setMonthlyRangeFromMonth(remoteWifi[0].date.slice(0, 7));
+              wifiFilterMonth = remoteWifi[0].date.slice(0, 7);
             }
           }
         }
@@ -959,7 +1002,7 @@
     }
 
     // =========================================================================
-    // 4. RENDER SIDEBAR & AUTH
+    // 4. RENDER SIDEBAR & METADATA
     // =========================================================================
     function renderAuthVisibility() {
       const loginScreen = document.getElementById('loginScreen');
@@ -1055,6 +1098,30 @@
       lucide.createIcons();
     }
 
+    function renderMetadata() {
+      const activeUser = getActiveUser();
+      const isoTgl = normalizeDateToIso(state.meta.tanggal);
+      const isoPra = normalizeDateToIso(state.meta.praIsiDari);
+
+      document.getElementById('metaTanggal').textContent = formatSlashDate(isoTgl);
+      document.getElementById('metaPraIsiDari').textContent = formatSlashDate(isoPra);
+      document.getElementById('metaPengisi').textContent = state.meta.pengisi || activeUser?.name || '-';
+
+      document.getElementById('inputMetaTanggal').value = isoTgl;
+      document.getElementById('inputMetaPraIsi').value = isoPra;
+
+      const pengisiSelect = document.getElementById('inputMetaPengisi');
+      if (state.users.length > 0) {
+        pengisiSelect.innerHTML = state.users.map((u) => {
+          const selected = u.name === state.meta.pengisi ? 'selected' : '';
+          return `<option value="${escapeHtml(u.name)}" ${selected}>${escapeHtml(u.name)} (${escapeHtml(u.role)})</option>`;
+        }).join('');
+      } else {
+        const currentVal = state.meta.pengisi || '';
+        pengisiSelect.innerHTML = `<option value="${escapeHtml(currentVal)}" selected>${escapeHtml(currentVal || 'Belum ada user terdaftar')}</option>`;
+      }
+    }
+
     function getLast14DailyLogs() {
       return state.dailyLogs.slice(-14);
     }
@@ -1064,14 +1131,13 @@
     // =========================================================================
     function renderDailyView() {
       const last14 = getLast14DailyLogs();
-      const currentUserLabel = getCurrentUserLabel();
 
       return `
         <section class="no-print bg-white rounded-2xl border border-slate-200/90 p-4 sm:p-5 print-shadow-none">
           <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
             <div>
               <h2 class="text-base font-bold text-slate-900">Input Data Harian Baru</h2>
-              <p class="text-xs text-slate-500">Petugas otomatis dicatat dari user aktif: <strong class="text-slate-700">${escapeHtml(currentUserLabel)}</strong>.</p>
+              <p class="text-xs text-slate-500">Menambah data harian akan memperbarui grafik dan mengirim ke Google Sheets.</p>
             </div>
             <span class="inline-flex items-center gap-1.5 rounded-full bg-sky-50 px-3 py-1 text-xs font-medium text-sky-700 border border-sky-200">
               <i data-lucide="database" class="w-3.5 h-3.5"></i>
@@ -1082,7 +1148,7 @@
           <form id="dailyForm" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
             <div>
               <label for="dailyDate" class="block text-xs font-semibold text-slate-700 mb-1">Tanggal</label>
-              <input id="dailyDate" type="date" required value="${escapeHtml(TODAY_ISO)}" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-sky-500 focus:outline-none" />
+              <input id="dailyDate" type="date" required value="${escapeHtml(normalizeDateToIso(state.meta.tanggal))}" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-sky-500 focus:outline-none" />
             </div>
             <div>
               <label for="dailyClients" class="block text-xs font-semibold text-slate-700 mb-1">Total Unique Client</label>
@@ -1132,7 +1198,6 @@
                     <th class="px-3 py-2 text-left font-semibold">Tanggal</th>
                     <th class="px-3 py-2 text-right font-semibold">Unique Client</th>
                     <th class="px-3 py-2 text-left font-semibold">Catatan</th>
-                    <th class="px-3 py-2 text-left font-semibold">User Log</th>
                     <th class="no-print px-3 py-2 text-center font-semibold">Aksi</th>
                   </tr>
                 </thead>
@@ -1142,7 +1207,6 @@
                       <td class="px-3 py-2 font-medium text-slate-800 tabular-nums">${escapeHtml(row.dateLabel)}</td>
                       <td class="px-3 py-2 text-right font-semibold text-sky-700 tabular-nums">${formatThousand(row.uniqueClients)}</td>
                       <td class="px-3 py-2 text-slate-600">${escapeHtml(row.notes || '-')}</td>
-                      <td class="px-3 py-2 text-xs text-slate-500">${escapeHtml(row.createdBy || '-')}</td>
                       <td class="no-print px-3 py-2 text-center">
                         <button type="button" data-delete-daily="${row.id}" title="Hapus data ini" class="rounded-lg p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition">
                           <i data-lucide="trash-2" class="w-4 h-4"></i>
@@ -1332,7 +1396,6 @@
             return;
           }
 
-          const creator = getCurrentUserLabel();
           const newEntry = {
             id: Date.now(),
             dateLabel: formatShortSlashDate(isoDate),
@@ -1340,13 +1403,12 @@
             uniqueClients,
             dataTransferredTb,
             notes: notes || 'Input laporan harian',
-            createdBy: creator,
           };
 
           state.dailyLogs.push(newEntry);
           saveState();
           renderAll();
-          showToast(`Data tanggal ${newEntry.dateLabel} berhasil ditambahkan oleh ${creator}!`);
+          showToast(`Data tanggal ${newEntry.dateLabel} berhasil ditambahkan!`);
 
           await postToSheets({
             action: 'addDaily',
@@ -1356,7 +1418,7 @@
               uniqueClient: newEntry.uniqueClients,
               dataTb: newEntry.dataTransferredTb,
               notes: newEntry.notes,
-              createdBy: creator,
+              createdBy: state.meta.pengisi || '-',
             },
           });
         });
@@ -1392,7 +1454,7 @@
     }
 
     // =========================================================================
-    // 6. MENU WIFI REPORT (FILTER TANGGAL DARI s/d TANGGAL SEJAJAR BULAN) & FORM
+    // 6. MENU WIFI REPORT (BERDASARKAN RSSI TANPA SNR) & WIFI FORM
     // =========================================================================
     const REPORT_CATEGORIES = [
       { id: 'sla', label: 'WiFi & AP SLA', desc: 'Rekap RSSI (tanpa syarat SNR), throughput, dan bukti screenshot AP Status Page.' },
@@ -1414,6 +1476,7 @@
       const rssiIsOptimal = rssi >= cfg.rssiOptimal;
       const rssiIsMonitor = rssi >= cfg.rssiMonitor;
 
+      // Mode default: hanya melihat RSSI (tanpa melihat SNR)
       if (cfg.rssiOnly !== false) {
         if (rssiIsOptimal) {
           return { status: 'Optimal', badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200' };
@@ -1519,13 +1582,7 @@
         if (wifiReportMode === 'daily') {
           return !wifiFilterDate || isoDate === wifiFilterDate;
         }
-
-        const monthMatch = !wifiFilterMonth || isoDate.startsWith(wifiFilterMonth);
-        if (!monthMatch) return false;
-
-        if (wifiFilterFromDate && isoDate < wifiFilterFromDate) return false;
-        if (wifiFilterToDate && isoDate > wifiFilterToDate) return false;
-        return true;
+        return !wifiFilterMonth || isoDate.startsWith(wifiFilterMonth);
       });
     }
 
@@ -1670,7 +1727,7 @@
                     </tr>
                   `;
                 }).join('') : `
-                  <tr><td colspan="6" class="px-4 py-8 text-center text-sm text-slate-500">Belum ada data inspeksi untuk filter periode ini.</td></tr>
+                  <tr><td colspan="6" class="px-4 py-8 text-center text-sm text-slate-500">Belum ada data inspeksi untuk periode ini.</td></tr>
                 `}
               </tbody>
             </table>
@@ -1893,18 +1950,7 @@
             <div class="no-print flex flex-wrap items-center gap-2">
               ${wifiReportMode === 'daily'
                 ? `<input id="wfFilterDate" type="date" value="${escapeHtml(wifiFilterDate)}" class="rounded-xl border border-slate-300 px-3 py-1.5 text-xs sm:text-sm" />`
-                : `
-                  <input id="wfFilterMonth" type="month" value="${escapeHtml(wifiFilterMonth)}" class="rounded-xl border border-slate-300 px-3 py-1.5 text-xs sm:text-sm" />
-                  <div class="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-slate-50/70 px-2.5 py-1 text-xs text-slate-700">
-                    <span class="font-medium text-slate-500">Dari</span>
-                    <input id="wfFilterFromDate" type="date" value="${escapeHtml(wifiFilterFromDate)}" class="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs text-slate-800 focus:border-sky-500 focus:outline-none" />
-                    <span class="font-medium text-slate-500">s/d</span>
-                    <input id="wfFilterToDate" type="date" value="${escapeHtml(wifiFilterToDate)}" class="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs text-slate-800 focus:border-sky-500 focus:outline-none" />
-                    <button id="wfResetRangeBtn" type="button" title="Reset ke seluruh tanggal pada bulan terpilih" class="rounded-lg px-1.5 py-1 text-[11px] font-semibold text-sky-700 hover:bg-sky-100 transition">
-                      Reset
-                    </button>
-                  </div>
-                `
+                : `<input id="wfFilterMonth" type="month" value="${escapeHtml(wifiFilterMonth)}" class="rounded-xl border border-slate-300 px-3 py-1.5 text-xs sm:text-sm" />`
               }
               <select id="wfFilterArea" ${wifiReportCategory === 'area_audit' ? 'disabled' : ''} class="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs sm:text-sm disabled:opacity-50">
                 <option value="ALL" ${wifiFilterAreaType === 'ALL' ? 'selected' : ''}>Semua Area</option>
@@ -1948,7 +1994,6 @@
 
     function renderWifiFormView() {
       const nowTime = new Date().toTimeString().slice(0, 5);
-      const currentUserLabel = getCurrentUserLabel();
 
       return `
         <section class="no-print bg-white rounded-2xl border border-slate-200/90 p-5 space-y-4">
@@ -1971,7 +2016,7 @@
           <form id="wifiInspectionForm" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             <div>
               <label for="wfDate" class="block text-xs font-semibold text-slate-700 mb-1">Date <span class="text-rose-600">*</span></label>
-              <input id="wfDate" type="date" required value="${escapeHtml(TODAY_ISO)}" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-sky-500 focus:outline-none" />
+              <input id="wfDate" type="date" required value="${escapeHtml(normalizeDateToIso(state.meta.tanggal || TODAY_ISO))}" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-sky-500 focus:outline-none" />
             </div>
 
             <div>
@@ -2039,7 +2084,7 @@
                   Clear form
                 </button>
               </div>
-              <span class="text-xs text-slate-500">Dicatat oleh user: <strong class="text-slate-700">${escapeHtml(currentUserLabel)}</strong></span>
+              <span class="text-xs text-slate-500">Petugas: <strong class="text-slate-700">${escapeHtml(state.meta.pengisi || '-')}</strong></span>
             </div>
           </form>
         </section>
@@ -2139,7 +2184,7 @@
 
         const evalResult = evaluateWifiHealth(rssi, snr, throughputMbps, areaType);
         const entryId = Date.now();
-        const picName = getCurrentUserLabel();
+        const picName = state.meta?.pengisi || '-';
         const normalizedFileName = file.name.replace(/\.[^.]+$/, '') + '.jpg';
 
         const apiRes = await postToSheets({
@@ -2182,7 +2227,7 @@
 
         state.wifiInspections.unshift(entry);
         wifiFilterDate = date;
-        setMonthlyRangeFromMonth(date.slice(0, 7));
+        wifiFilterMonth = date.slice(0, 7);
         isSubmittingWifi = false;
 
         if (canAccessMenu('wifi')) {
@@ -2220,28 +2265,7 @@
       });
 
       document.getElementById('wfFilterMonth')?.addEventListener('change', (e) => {
-        setMonthlyRangeFromMonth(e.target.value);
-        renderAll();
-      });
-
-      document.getElementById('wfFilterFromDate')?.addEventListener('change', (e) => {
-        wifiFilterFromDate = e.target.value;
-        if (wifiFilterFromDate && wifiFilterToDate && wifiFilterFromDate > wifiFilterToDate) {
-          wifiFilterToDate = wifiFilterFromDate;
-        }
-        renderAll();
-      });
-
-      document.getElementById('wfFilterToDate')?.addEventListener('change', (e) => {
-        wifiFilterToDate = e.target.value;
-        if (wifiFilterFromDate && wifiFilterToDate && wifiFilterToDate < wifiFilterFromDate) {
-          wifiFilterFromDate = wifiFilterToDate;
-        }
-        renderAll();
-      });
-
-      document.getElementById('wfResetRangeBtn')?.addEventListener('click', () => {
-        setMonthlyRangeFromMonth(wifiFilterMonth);
+        wifiFilterMonth = e.target.value;
         renderAll();
       });
 
@@ -2282,9 +2306,7 @@
         const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
-        const periodTag = wifiReportMode === 'daily'
-          ? wifiFilterDate
-          : `${wifiFilterFromDate || wifiFilterMonth}_sd_${wifiFilterToDate || wifiFilterMonth}`;
+        const periodTag = wifiReportMode === 'daily' ? wifiFilterDate : wifiFilterMonth;
         a.href = url;
         a.download = `aston-tpi-${wifiReportCategory}-${wifiReportMode}-${periodTag || 'all'}.csv`;
         a.click();
@@ -2338,8 +2360,8 @@
             <div class="mt-1 text-xs text-sky-700 font-medium">Tersinkron ke WiFi Report</div>
           </div>
           <div class="bg-white rounded-2xl border border-slate-200 p-4">
-            <div class="text-xs font-semibold uppercase text-slate-500">User Aktif & Menu</div>
-            <div class="mt-1 text-lg font-bold text-slate-900 truncate">${escapeHtml(activeUser?.name || getCurrentUserLabel())}</div>
+            <div class="text-xs font-semibold uppercase text-slate-500">Akun & Menu Terbuka</div>
+            <div class="mt-1 text-lg font-bold text-slate-900 truncate">${escapeHtml(activeUser?.name || state.meta.pengisi || '-')}</div>
             <div class="mt-1 text-xs text-slate-500">${allowedMenus.length} / ${NAV_ITEMS.length} menu aktif</div>
           </div>
         </section>
@@ -2483,7 +2505,7 @@
 
     function renderLocalUserView() {
       const activeUser = getActiveUser();
-      const displayName = activeUser?.name || getCurrentUserLabel();
+      const displayName = activeUser?.name || state.meta.pengisi || 'Belum ada user dipilih';
       const displayUsername = activeUser?.username ? `@${activeUser.username}` : 'Belum ada akun terdaftar';
       const displayRole = activeUser?.role || (state.users.length === 0 ? 'Admin (Setup Awal)' : 'User');
 
@@ -2766,6 +2788,7 @@
           state.users.push(newUser);
           if (isFirstUser || !state.activeUserId) {
             state.activeUserId = newUser.id;
+            state.meta.pengisi = newUser.name;
           }
           if (role !== 'Admin') {
             selectedPermUserId = newUser.id;
@@ -2921,10 +2944,12 @@
           const user = state.users.find((u) => u.id === targetId);
           if (!user) return;
           state.activeUserId = user.id;
+          state.meta.pengisi = user.name;
           ensureAccessibleActiveTab();
           saveState();
           renderAll();
           showToast(`Akun aktif beralih ke ${user.name} (${user.role}).`, 'info');
+          await postToSheets({ action: 'updateMeta', meta: state.meta });
         });
       });
 
@@ -2942,4 +2967,235 @@
             title: 'Hapus User',
             message: `Hapus user "${user.name}" (@${user.username})?`,
             confirmText: 'Hapus User',
-            onConfirm
+            onConfirm: async () => {
+              state.users = state.users.filter((u) => u.id !== targetId);
+              if (selectedPermUserId === targetId) selectedPermUserId = null;
+              saveState();
+              renderAll();
+              showToast(`User "${user.name}" dihapus.`, 'info');
+              await postToSheets({ action: 'deleteUser', userId: targetId });
+            },
+          });
+        });
+      });
+    }
+
+    // =========================================================================
+    // 8. RENDER UTAMA & EVENT GLOBAL
+    // =========================================================================
+    function renderAll() {
+      renderAuthVisibility();
+      if (!state.isLoggedIn) {
+        lucide.createIcons();
+        return;
+      }
+
+      ensureAccessibleActiveTab();
+      renderSidebar();
+      renderMetadata();
+
+      const container = document.getElementById('viewContainer');
+      switch (state.activeTab) {
+        case 'dashboard':
+          container.innerHTML = renderDashboardView();
+          break;
+        case 'activity':
+          container.innerHTML = renderSimpleListView(
+            'Activity Log Harian',
+            'Riwayat aktivitas IT Aston Tanjungpinang.',
+            ['Waktu', 'Kategori', 'Aktivitas', 'Petugas', 'Status'],
+            state.activities.map((a) => `<tr><td class="px-3 py-2.5">${escapeHtml(a.time)}</td><td class="px-3 py-2.5">${escapeHtml(a.category)}</td><td class="px-3 py-2.5 font-medium">${escapeHtml(a.title)}</td><td class="px-3 py-2.5">${escapeHtml(a.pic)}</td><td class="px-3 py-2.5">${escapeHtml(a.status)}</td></tr>`).join('')
+          );
+          break;
+        case 'wifi':
+          container.innerHTML = renderWifiView();
+          bindWifiInspectionEvents();
+          break;
+        case 'wifi-form':
+          container.innerHTML = renderWifiFormView();
+          bindWifiInspectionEvents();
+          break;
+        case 'maintenance':
+          container.innerHTML = renderSimpleListView(
+            'Maintenance',
+            'Jadwal dan riwayat perawatan.',
+            ['Tanggal', 'Perangkat', 'Jenis', 'Status', 'Catatan'],
+            state.maintenances.map((m) => `<tr><td class="px-3 py-2.5">${formatSlashDate(m.date)}</td><td class="px-3 py-2.5 font-medium">${escapeHtml(m.asset)}</td><td class="px-3 py-2.5">${escapeHtml(m.type)}</td><td class="px-3 py-2.5">${escapeHtml(m.status)}</td><td class="px-3 py-2.5">${escapeHtml(m.notes)}</td></tr>`).join('')
+          );
+          break;
+        case 'local-user':
+          container.innerHTML = renderLocalUserView();
+          break;
+        case 'inventory':
+          container.innerHTML = renderSimpleListView(
+            'Inventory Perangkat IT',
+            'Daftar perangkat keras operasional.',
+            ['Kode Aset', 'Nama Perangkat', 'Kategori', 'Lokasi', 'Kondisi'],
+            state.inventories.map((i) => `<tr><td class="px-3 py-2.5 font-mono text-xs">${escapeHtml(i.code)}</td><td class="px-3 py-2.5 font-medium">${escapeHtml(i.name)}</td><td class="px-3 py-2.5">${escapeHtml(i.category)}</td><td class="px-3 py-2.5">${escapeHtml(i.location)}</td><td class="px-3 py-2.5">${escapeHtml(i.condition)}</td></tr>`).join('')
+          );
+          break;
+        case 'serah-terima':
+          container.innerHTML = renderSimpleListView(
+            'Serah Terima Shift',
+            'Catatan pergantian shift IT.',
+            ['Tanggal', 'Dari Shift', 'Ke Shift', 'Petugas', 'Ringkasan'],
+            state.handovers.map((h) => `<tr><td class="px-3 py-2.5">${formatSlashDate(h.date)}</td><td class="px-3 py-2.5">${escapeHtml(h.fromShift)}</td><td class="px-3 py-2.5">${escapeHtml(h.toShift)}</td><td class="px-3 py-2.5">${escapeHtml(h.officer)}</td><td class="px-3 py-2.5">${escapeHtml(h.summary)}</td></tr>`).join('')
+          );
+          break;
+        case 'daily':
+        default:
+          container.innerHTML = renderDailyView();
+          initDailyCharts();
+          bindDailyEvents();
+          break;
+      }
+
+      bindSubViewEvents();
+      lucide.createIcons();
+    }
+
+    function bindGlobalEvents() {
+      document.getElementById('syncSheetsBtn')?.addEventListener('click', () => {
+        syncFromSheets(true);
+      });
+
+      document.getElementById('closeImagePreviewBtn')?.addEventListener('click', () => {
+        const modal = document.getElementById('imagePreviewModal');
+        modal?.classList.add('hidden');
+        modal?.classList.remove('flex');
+      });
+
+      document.getElementById('imagePreviewModal')?.addEventListener('click', (e) => {
+        if (e.target.id === 'imagePreviewModal') {
+          e.target.classList.add('hidden');
+          e.target.classList.remove('flex');
+        }
+      });
+
+      document.getElementById('loginForm')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const username = document.getElementById('loginUsername').value.trim().toLowerCase();
+        const password = document.getElementById('loginPassword').value;
+        const loginBtn = document.getElementById('loginSubmitBtn');
+        if (loginBtn) {
+          loginBtn.disabled = true;
+          loginBtn.textContent = 'Memeriksa akun...';
+        }
+
+        const inputHash = await sha256(password);
+        const findUserMatch = () => state.users.find((u) => {
+          const sameUser = String(u.username || '').trim().toLowerCase() === username;
+          if (!sameUser) return false;
+          const storedHash = String(u.passwordHash || '').trim().toLowerCase();
+          if (storedHash) return storedHash === inputHash;
+          return u.password === password;
+        });
+
+        let matched = findUserMatch();
+
+        if (!matched && isSheetsConfigured()) {
+          await syncFromSheets(false);
+          matched = findUserMatch();
+        }
+
+        if (loginBtn) {
+          loginBtn.disabled = false;
+          loginBtn.textContent = 'Masuk ke Aplikasi';
+        }
+
+        if (!matched) {
+          showToast('Username atau password tidak sesuai. Pastikan password terbaru sudah di-sync.', 'error');
+          return;
+        }
+
+        state.activeUserId = matched.id;
+        state.meta.pengisi = matched.name;
+        state.isLoggedIn = true;
+        ensureAccessibleActiveTab();
+        saveState();
+        document.getElementById('loginForm').reset();
+        renderAll();
+        showToast(`Selamat datang kembali, ${matched.name}!`);
+      });
+
+      document.getElementById('collapseBtn')?.addEventListener('click', () => {
+        state.sidebarCollapsed = !state.sidebarCollapsed;
+        saveState();
+        renderSidebar();
+      });
+
+      const mobileMenuBtn = document.getElementById('mobileMenuBtn');
+      const navList = document.getElementById('navList');
+      if (mobileMenuBtn && navList) {
+        navList.classList.add('hidden', 'lg:block');
+        mobileMenuBtn.addEventListener('click', () => {
+          navList.classList.toggle('hidden');
+        });
+      }
+
+      const editMetaBtn = document.getElementById('editMetaBtn');
+      const metaEditPanel = document.getElementById('metaEditPanel');
+      editMetaBtn?.addEventListener('click', () => metaEditPanel?.classList.toggle('hidden'));
+      document.getElementById('cancelMetaBtn')?.addEventListener('click', () => metaEditPanel?.classList.add('hidden'));
+
+      document.getElementById('saveMetaBtn')?.addEventListener('click', async () => {
+        state.meta.tanggal = normalizeDateToIso(document.getElementById('inputMetaTanggal').value || state.meta.tanggal);
+        state.meta.praIsiDari = normalizeDateToIso(document.getElementById('inputMetaPraIsi').value || state.meta.praIsiDari);
+        state.meta.pengisi = document.getElementById('inputMetaPengisi').value || state.meta.pengisi;
+        saveState();
+        metaEditPanel?.classList.add('hidden');
+        renderAll();
+        showToast('Informasi metadata laporan diperbarui.');
+        await postToSheets({ action: 'updateMeta', meta: state.meta });
+      });
+
+      document.getElementById('exportJsonBtn')?.addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `aston-tanjungpinang-it-report-${state.meta.tanggal || 'export'}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('File laporan JSON berhasil diunduh.');
+      });
+
+      document.getElementById('printReportBtn')?.addEventListener('click', () => window.print());
+
+      document.getElementById('logoutBtn')?.addEventListener('click', () => {
+        openConfirmModal({
+          title: 'Keluar dari Sesi',
+          message: 'Apakah Anda ingin keluar dari sesi saat ini?',
+          confirmText: 'Keluar',
+          onConfirm: () => {
+            state.isLoggedIn = false;
+            saveState();
+            renderAll();
+          },
+        });
+      });
+
+      document.getElementById('resetDemoBtn')?.addEventListener('click', () => {
+        openConfirmModal({
+          title: 'Reset Data Awal',
+          message: 'Kembalikan data cache lokal ke setelan awal Aston Tanjungpinang?',
+          confirmText: 'Reset Sekarang',
+          onConfirm: () => {
+            state = structuredClone(DEFAULT_STATE);
+            selectedPermUserId = null;
+            saveState();
+            renderAll();
+            showToast('Data lokal dikembalikan ke setelan awal.');
+          },
+        });
+      });
+    }
+
+    document.addEventListener('DOMContentLoaded', async () => {
+      bindGlobalEvents();
+      renderAll();
+      await syncFromSheets(false);
+    });
+  </script>
+</body>
+</html>
