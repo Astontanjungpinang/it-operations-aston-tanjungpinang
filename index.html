@@ -273,29 +273,33 @@
 
   <script>
     // =========================================================================
-    // 1. KONFIGURASI GOOGLE SHEETS, SLA WIFI, HAK AKSES MENU & DATA AWAL
+    // 1. KONFIGURASI GOOGLE SHEETS, SLA WIFI (TANPA SNR), HAK AKSES & DATA AWAL
     // =========================================================================
     const SHEETS_API_URL = 'https://script.google.com/macros/s/AKfycbzbWzdnb8txeFvj7RkAcayuTFJ1sBkviFmpIc7GAiyoLWpJMOzMXrH-dJPhuMGmekErUg/exec';
-    const STORAGE_KEY = 'it_ops_report_v7_aston_tanjungpinang';
+    const STORAGE_KEY = 'it_ops_report_v8_aston_tanjungpinang';
 
+    // rssiOnly: true -> penilaian status mengacu murni ke RSSI (tanpa melihat SNR)
+    // RSSI >= -60 dBm (lebih dekat ke 0 / lebih kuat dari -60) = Optimal
+    // RSSI >= -67 dBm (antara -67 s.d. -60 dBm) = Perlu Pantau
+    // RSSI < -67 dBm = Perlu Tindakan
     const WIFI_SLA_CONFIG = {
       'Public Area': {
         rssiOptimal: -60,
         rssiMonitor: -67,
-        snrOptimal: 0,
-        snrMonitor: 0,
+        snrOptimal: 25,
+        snrMonitor: 15,
         minThroughput: 15,
-        checkThroughput: true,
-        rssiOnly: false,
+        checkThroughput: false,
+        rssiOnly: true,
       },
       'Rooms': {
         rssiOptimal: -60,
         rssiMonitor: -67,
-        snrOptimal: 0,
-        snrMonitor: 0,
+        snrOptimal: 25,
+        snrMonitor: 15,
         minThroughput: 15,
-        checkThroughput: true,
-        rssiOnly: false,
+        checkThroughput: false,
+        rssiOnly: true,
       },
     };
 
@@ -579,7 +583,12 @@
             canvas.height = height;
             const ctx = canvas.getContext('2d');
             ctx.drawImage(img, 0, 0, width, height);
-            resolve(canvas.toDataURL('image/jpeg', quality));
+            const dataUrl = canvas.toDataURL('image/jpeg', quality);
+            if (!dataUrl || !dataUrl.startsWith('data:image/jpeg;base64,') || dataUrl.length < 200) {
+              reject(new Error('Hasil kompresi gambar kosong'));
+              return;
+            }
+            resolve(dataUrl);
           };
           img.src = ev.target.result;
         };
@@ -603,7 +612,6 @@
       return '';
     }
 
-    // Mengembalikan { imgSrc, fallbackSrc, viewHref } agar gambar Drive bisa tampil di <img>
     function resolveApImageSources(row) {
       if (row.imageDataUrl && String(row.imageDataUrl).startsWith('data:image')) {
         return {
@@ -1446,10 +1454,10 @@
     }
 
     // =========================================================================
-    // 6. MENU WIFI REPORT (STANDAR HOTEL BINTANG 4) & WIFI FORM
+    // 6. MENU WIFI REPORT (BERDASARKAN RSSI TANPA SNR) & WIFI FORM
     // =========================================================================
     const REPORT_CATEGORIES = [
-      { id: 'sla', label: 'WiFi & AP SLA', desc: 'Rekap teknis RSSI, SNR, throughput, dan bukti screenshot AP Status Page.' },
+      { id: 'sla', label: 'WiFi & AP SLA', desc: 'Rekap RSSI (tanpa syarat SNR), throughput, dan bukti screenshot AP Status Page.' },
       { id: 'executive', label: 'Executive Summary', desc: 'Ringkasan manajemen hotel bintang 4: SLA, area kritis, dan kesiapan tamu.' },
       { id: 'area_audit', label: 'Room vs Public Area', desc: 'Audit terpisah antara kamar tamu (Rooms) dan area publik/lobby/meeting.' },
       { id: 'exception', label: 'Exception & Action Plan', desc: 'Daftar area Perlu Pantau / Perlu Tindakan beserta rekomendasi perbaikan.' },
@@ -1465,16 +1473,11 @@
     function evaluateWifiHealth(rssiRaw, snrRaw, throughputRaw, areaType) {
       const cfg = WIFI_SLA_CONFIG[areaType] || WIFI_SLA_CONFIG['Public Area'];
       const rssi = parseRssiNumber(rssiRaw);
-      const snr = parseFloat(snrRaw);
-      const throughput = parseFloat(throughputRaw);
-
-      const hasSnr = snrRaw !== '' && snrRaw !== null && !Number.isNaN(snr);
-      const hasTp = throughputRaw !== '' && throughputRaw !== null && !Number.isNaN(throughput);
-
       const rssiIsOptimal = rssi >= cfg.rssiOptimal;
       const rssiIsMonitor = rssi >= cfg.rssiMonitor;
 
-      if (cfg.rssiOnly) {
+      // Mode default: hanya melihat RSSI (tanpa melihat SNR)
+      if (cfg.rssiOnly !== false) {
         if (rssiIsOptimal) {
           return { status: 'Optimal', badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200' };
         }
@@ -1484,9 +1487,12 @@
         return { status: 'Perlu Tindakan', badgeClass: 'bg-rose-50 text-rose-700 border-rose-200' };
       }
 
+      const snr = parseFloat(snrRaw);
+      const throughput = parseFloat(throughputRaw);
+      const hasSnr = snrRaw !== '' && snrRaw !== null && !Number.isNaN(snr);
+      const hasTp = throughputRaw !== '' && throughputRaw !== null && !Number.isNaN(throughput);
       const snrIsOptimal = !hasSnr || snr >= cfg.snrOptimal;
       const snrIsMonitor = !hasSnr || snr >= cfg.snrMonitor;
-
       const tpIsOptimal = !cfg.checkThroughput || !hasTp || throughput >= cfg.minThroughput;
       const tpIsMonitor = !cfg.checkThroughput || !hasTp || throughput >= cfg.minThroughput * 0.5;
 
@@ -1502,17 +1508,15 @@
     function getActionRecommendation(row) {
       const cfg = WIFI_SLA_CONFIG[row.areaType] || WIFI_SLA_CONFIG['Public Area'];
       const rssi = parseRssiNumber(row.rssi);
-      const snr = parseFloat(row.snr);
-      const tp = parseFloat(row.throughputMbps);
       const actions = [];
 
-      if (rssi < cfg.rssiMonitor) actions.push('Cek posisi/daya pancar AP atau tambah titik AP');
-      else if (rssi < cfg.rssiOptimal) actions.push('Evaluasi redaman dinding/pintu area');
+      if (rssi < cfg.rssiMonitor) {
+        actions.push(`RSSI ${rssi} dBm (< ${cfg.rssiMonitor} dBm): cek posisi/daya pancar AP atau tambah titik AP`);
+      } else if (rssi < cfg.rssiOptimal) {
+        actions.push(`RSSI ${rssi} dBm (di bawah ${cfg.rssiOptimal} dBm): evaluasi redaman dinding/pintu area`);
+      }
 
-      if (!cfg.rssiOnly && !Number.isNaN(snr) && snr < cfg.snrOptimal) actions.push('Optimasi channel WiFi & kurangi interferensi');
-      if (!cfg.rssiOnly && cfg.checkThroughput && !Number.isNaN(tp) && tp < cfg.minThroughput) actions.push('Cek uplink switch, kabel UTP, atau beban client');
-
-      if (!actions.length) return 'Pertahankan konfigurasi saat ini & pantau berkala';
+      if (!actions.length) return 'RSSI sudah memenuhi standar (≥ -60 dBm) & pantau berkala';
       return actions.join(' • ');
     }
 
@@ -1567,8 +1571,11 @@
           : (wifiFilterAreaType === 'ALL' || item.areaType === wifiFilterAreaType);
         if (!matchArea) return false;
 
+        const evaluated = evaluateWifiHealth(item.rssi, item.snr, item.throughputMbps, item.areaType);
+        const currentStatus = evaluated.status;
+
         if (wifiReportCategory === 'exception') {
-          const isExcept = item.healthStatus === 'Perlu Pantau' || item.healthStatus === 'Perlu Tindakan';
+          const isExcept = currentStatus === 'Perlu Pantau' || currentStatus === 'Perlu Tindakan';
           if (!isExcept) return false;
         }
 
@@ -1601,9 +1608,11 @@
         ? snrRows.reduce((s, r) => s + parseFloat(r.snr), 0) / snrRows.length
         : 0;
       const avgTp = rows.reduce((s, r) => s + (parseFloat(r.throughputMbps) || 0), 0) / count;
-      const optimalCount = rows.filter((r) => r.healthStatus === 'Optimal').length;
-      const monitorCount = rows.filter((r) => r.healthStatus === 'Perlu Pantau').length;
-      const actionCount = rows.filter((r) => r.healthStatus === 'Perlu Tindakan').length;
+
+      const statuses = rows.map((r) => evaluateWifiHealth(r.rssi, r.snr, r.throughputMbps, r.areaType).status);
+      const optimalCount = statuses.filter((st) => st === 'Optimal').length;
+      const monitorCount = statuses.filter((st) => st === 'Perlu Pantau').length;
+      const actionCount = statuses.filter((st) => st === 'Perlu Tindakan').length;
       const compliancePct = Math.round((optimalCount / count) * 100);
 
       return {
@@ -1642,7 +1651,7 @@
               }">${escapeHtml(readinessLabel)}</span>
             </div>
             <p class="text-xs sm:text-sm text-slate-700 leading-relaxed">
-              Dari <strong>${summary.count}</strong> pemeriksaan area dengan total <strong>${formatThousand(summary.totalClients)}</strong> client terhubung, tingkat kepatuhan SLA optimal mencapai <strong>${summary.compliancePct}%</strong> (${summary.optimalCount} Optimal, ${summary.monitorCount} Perlu Pantau, ${summary.actionCount} Perlu Tindakan). Rata-rata throughput terukur <strong>${summary.count ? summary.avgTp.toFixed(1) : '0.0'} Mbps</strong>.
+              Dari <strong>${summary.count}</strong> pemeriksaan area dengan total <strong>${formatThousand(summary.totalClients)}</strong> client terhubung, kepatuhan SLA RSSI (≥ -60 dBm) mencapai <strong>${summary.compliancePct}%</strong> (${summary.optimalCount} Optimal, ${summary.monitorCount} Perlu Pantau, ${summary.actionCount} Perlu Tindakan).
             </p>
           </div>
 
@@ -1650,7 +1659,7 @@
             <div class="rounded-xl border border-slate-200 p-4 space-y-2">
               <div class="flex items-center justify-between">
                 <h3 class="text-sm font-bold text-slate-900">Kamar Tamu (Rooms)</h3>
-                <span class="text-xs font-semibold text-sky-700">Target ≥ ${WIFI_SLA_CONFIG.Rooms.minThroughput} Mbps & RSSI ≥ ${WIFI_SLA_CONFIG.Rooms.rssiOptimal} dBm</span>
+                <span class="text-xs font-semibold text-sky-700">Target RSSI ≥ ${WIFI_SLA_CONFIG.Rooms.rssiOptimal} dBm</span>
               </div>
               <div class="grid grid-cols-3 gap-2 text-center pt-1">
                 <div class="rounded-lg bg-slate-50 p-2">
@@ -1671,7 +1680,7 @@
             <div class="rounded-xl border border-slate-200 p-4 space-y-2">
               <div class="flex items-center justify-between">
                 <h3 class="text-sm font-bold text-slate-900">Area Publik & Meeting (Public Area)</h3>
-                <span class="text-xs font-semibold text-sky-700">Target ≥ ${WIFI_SLA_CONFIG['Public Area'].minThroughput} Mbps & RSSI ≥ ${WIFI_SLA_CONFIG['Public Area'].rssiOptimal} dBm</span>
+                <span class="text-xs font-semibold text-sky-700">Target RSSI ≥ ${WIFI_SLA_CONFIG['Public Area'].rssiOptimal} dBm</span>
               </div>
               <div class="grid grid-cols-3 gap-2 text-center pt-1">
                 <div class="rounded-lg bg-slate-50 p-2">
@@ -1697,24 +1706,27 @@
                   <th class="px-3 py-2.5 text-left font-semibold">Area / Kamar</th>
                   <th class="px-3 py-2.5 text-left font-semibold">Kategori</th>
                   <th class="px-3 py-2.5 text-right font-semibold">Clients</th>
-                  <th class="px-3 py-2.5 text-right font-semibold">Throughput</th>
+                  <th class="px-3 py-2.5 text-right font-semibold">RSSI</th>
                   <th class="px-3 py-2.5 text-center font-semibold">Status SLA</th>
                   <th class="px-3 py-2.5 text-left font-semibold">Petugas</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100 bg-white">
-                ${filtered.length ? filtered.map((row) => `
-                  <tr class="hover:bg-slate-50/70">
-                    <td class="px-3 py-2.5 font-semibold text-slate-900">${escapeHtml(row.areaName)}</td>
-                    <td class="px-3 py-2.5 text-slate-600">${escapeHtml(row.areaType)}</td>
-                    <td class="px-3 py-2.5 text-right tabular-nums">${formatThousand(row.clientsConnected || 0)}</td>
-                    <td class="px-3 py-2.5 text-right font-semibold text-sky-700 tabular-nums">${escapeHtml(row.throughputMbps)} Mbps</td>
-                    <td class="px-3 py-2.5 text-center">
-                      <span class="rounded-full border px-2.5 py-0.5 text-xs font-medium ${row.healthBadgeClass || getBadgeClassByHealth(row.healthStatus)}">${escapeHtml(row.healthStatus || 'Tercatat')}</span>
-                    </td>
-                    <td class="px-3 py-2.5 text-xs text-slate-600">${escapeHtml(row.pic || '-')}</td>
-                  </tr>
-                `).join('') : `
+                ${filtered.length ? filtered.map((row) => {
+                  const st = evaluateWifiHealth(row.rssi, row.snr, row.throughputMbps, row.areaType);
+                  return `
+                    <tr class="hover:bg-slate-50/70">
+                      <td class="px-3 py-2.5 font-semibold text-slate-900">${escapeHtml(row.areaName)}</td>
+                      <td class="px-3 py-2.5 text-slate-600">${escapeHtml(row.areaType)}</td>
+                      <td class="px-3 py-2.5 text-right tabular-nums">${formatThousand(row.clientsConnected || 0)}</td>
+                      <td class="px-3 py-2.5 text-right font-mono text-xs font-semibold text-sky-700 tabular-nums">${escapeHtml(row.rssi)}</td>
+                      <td class="px-3 py-2.5 text-center">
+                        <span class="rounded-full border px-2.5 py-0.5 text-xs font-medium ${st.badgeClass}">${escapeHtml(st.status)}</span>
+                      </td>
+                      <td class="px-3 py-2.5 text-xs text-slate-600">${escapeHtml(row.pic || '-')}</td>
+                    </tr>
+                  `;
+                }).join('') : `
                   <tr><td colspan="6" class="px-4 py-8 text-center text-sm text-slate-500">Belum ada data inspeksi untuk periode ini.</td></tr>
                 `}
               </tbody>
@@ -1729,16 +1741,17 @@
         const renderGroupRows = (rows, groupLabel) => rows.length ? rows.map((row) => {
           const isoDate = normalizeDateToIso(row.date);
           const timeClean = normalizeTimeToHhMm(row.time);
+          const st = evaluateWifiHealth(row.rssi, row.snr, row.throughputMbps, row.areaType);
           return `
             <tr class="hover:bg-slate-50/70">
               <td class="px-3 py-2.5 text-xs font-semibold text-slate-500">${escapeHtml(groupLabel)}</td>
               <td class="px-3 py-2.5 font-semibold text-slate-900">${escapeHtml(row.areaName)}</td>
               <td class="px-3 py-2.5 text-xs text-slate-500 tabular-nums">${escapeHtml(isoDate)} ${escapeHtml(timeClean)}</td>
-              <td class="px-3 py-2.5 text-right font-mono text-xs tabular-nums">${escapeHtml(row.rssi)}</td>
+              <td class="px-3 py-2.5 text-right font-mono text-xs font-semibold text-sky-700 tabular-nums">${escapeHtml(row.rssi)}</td>
               <td class="px-3 py-2.5 text-right tabular-nums">${row.snr !== '' ? `${escapeHtml(row.snr)} dB` : '-'}</td>
-              <td class="px-3 py-2.5 text-right font-semibold text-sky-700 tabular-nums">${escapeHtml(row.throughputMbps)} Mbps</td>
+              <td class="px-3 py-2.5 text-right tabular-nums">${escapeHtml(row.throughputMbps)} Mbps</td>
               <td class="px-3 py-2.5 text-center">
-                <span class="rounded-full border px-2.5 py-0.5 text-xs font-medium ${row.healthBadgeClass || getBadgeClassByHealth(row.healthStatus)}">${escapeHtml(row.healthStatus || 'Tercatat')}</span>
+                <span class="rounded-full border px-2.5 py-0.5 text-xs font-medium ${st.badgeClass}">${escapeHtml(st.status)}</span>
               </td>
               <td class="px-3 py-2.5 text-center">
                 ${renderApImageCell(row, `${row.areaName} • ${isoDate} ${timeClean}`)}
@@ -1781,7 +1794,7 @@
                 <tr>
                   <th class="px-3 py-2.5 text-left font-semibold">Tanggal & Jam</th>
                   <th class="px-3 py-2.5 text-left font-semibold">Area</th>
-                  <th class="px-3 py-2.5 text-right font-semibold">RSSI / SNR</th>
+                  <th class="px-3 py-2.5 text-right font-semibold">RSSI</th>
                   <th class="px-3 py-2.5 text-right font-semibold">Throughput</th>
                   <th class="px-3 py-2.5 text-center font-semibold">Prioritas</th>
                   <th class="px-3 py-2.5 text-left font-semibold">Rekomendasi Tindak Lanjut</th>
@@ -1789,22 +1802,25 @@
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100 bg-white">
-                ${filtered.length ? filtered.map((row) => `
-                  <tr class="hover:bg-slate-50/70">
-                    <td class="px-3 py-2.5 tabular-nums whitespace-nowrap">${escapeHtml(normalizeDateToIso(row.date))} <span class="text-slate-500">${escapeHtml(normalizeTimeToHhMm(row.time))}</span></td>
-                    <td class="px-3 py-2.5">
-                      <div class="font-semibold text-slate-900">${escapeHtml(row.areaName)}</div>
-                      <div class="text-[11px] text-slate-500">${escapeHtml(row.areaType)}</div>
-                    </td>
-                    <td class="px-3 py-2.5 text-right font-mono text-xs tabular-nums">${escapeHtml(row.rssi)} / ${row.snr !== '' ? `${escapeHtml(row.snr)}dB` : '-'}</td>
-                    <td class="px-3 py-2.5 text-right font-semibold text-rose-700 tabular-nums">${escapeHtml(row.throughputMbps)} Mbps</td>
-                    <td class="px-3 py-2.5 text-center">
-                      <span class="rounded-full border px-2.5 py-0.5 text-xs font-medium ${row.healthBadgeClass || getBadgeClassByHealth(row.healthStatus)}">${escapeHtml(row.healthStatus)}</span>
-                    </td>
-                    <td class="px-3 py-2.5 text-xs text-slate-700">${escapeHtml(getActionRecommendation(row))}</td>
-                    <td class="px-3 py-2.5 text-xs text-slate-600 whitespace-nowrap">${escapeHtml(row.pic || '-')}</td>
-                  </tr>
-                `).join('') : `
+                ${filtered.length ? filtered.map((row) => {
+                  const st = evaluateWifiHealth(row.rssi, row.snr, row.throughputMbps, row.areaType);
+                  return `
+                    <tr class="hover:bg-slate-50/70">
+                      <td class="px-3 py-2.5 tabular-nums whitespace-nowrap">${escapeHtml(normalizeDateToIso(row.date))} <span class="text-slate-500">${escapeHtml(normalizeTimeToHhMm(row.time))}</span></td>
+                      <td class="px-3 py-2.5">
+                        <div class="font-semibold text-slate-900">${escapeHtml(row.areaName)}</div>
+                        <div class="text-[11px] text-slate-500">${escapeHtml(row.areaType)}</div>
+                      </td>
+                      <td class="px-3 py-2.5 text-right font-mono text-xs font-semibold text-rose-700 tabular-nums">${escapeHtml(row.rssi)}</td>
+                      <td class="px-3 py-2.5 text-right tabular-nums">${escapeHtml(row.throughputMbps)} Mbps</td>
+                      <td class="px-3 py-2.5 text-center">
+                        <span class="rounded-full border px-2.5 py-0.5 text-xs font-medium ${st.badgeClass}">${escapeHtml(st.status)}</span>
+                      </td>
+                      <td class="px-3 py-2.5 text-xs text-slate-700">${escapeHtml(getActionRecommendation(row))}</td>
+                      <td class="px-3 py-2.5 text-xs text-slate-600 whitespace-nowrap">${escapeHtml(row.pic || '-')}</td>
+                    </tr>
+                  `;
+                }).join('') : `
                   <tr><td colspan="7" class="px-4 py-8 text-center text-sm text-emerald-700 font-medium">Seluruh area pada periode ini dalam kondisi Optimal — tidak ada exception.</td></tr>
                 `}
               </tbody>
@@ -1834,6 +1850,7 @@
               ${filtered.length ? filtered.map((row) => {
                 const isoDate = normalizeDateToIso(row.date);
                 const timeClean = normalizeTimeToHhMm(row.time);
+                const st = evaluateWifiHealth(row.rssi, row.snr, row.throughputMbps, row.areaType);
                 return `
                   <tr class="hover:bg-slate-50/70">
                     <td class="px-3 py-2.5 tabular-nums whitespace-nowrap">${escapeHtml(isoDate)} <span class="text-slate-500">${escapeHtml(timeClean)}</span></td>
@@ -1842,12 +1859,12 @@
                       <div class="text-[11px] text-slate-500">${escapeHtml(row.areaType)}</div>
                     </td>
                     <td class="px-3 py-2.5 text-right tabular-nums">${formatThousand(row.clientsConnected || 0)}</td>
-                    <td class="px-3 py-2.5 text-right font-mono text-xs tabular-nums">${escapeHtml(row.rssi)}</td>
-                    <td class="px-3 py-2.5 text-right tabular-nums">${row.snr !== '' ? `${escapeHtml(row.snr)} dB` : '-'}</td>
-                    <td class="px-3 py-2.5 text-right font-semibold text-sky-700 tabular-nums">${escapeHtml(row.throughputMbps)} Mbps</td>
+                    <td class="px-3 py-2.5 text-right font-mono text-xs font-semibold text-sky-700 tabular-nums">${escapeHtml(row.rssi)}</td>
+                    <td class="px-3 py-2.5 text-right text-slate-500 tabular-nums">${row.snr !== '' ? `${escapeHtml(row.snr)} dB` : '-'}</td>
+                    <td class="px-3 py-2.5 text-right tabular-nums">${escapeHtml(row.throughputMbps)} Mbps</td>
                     <td class="px-3 py-2.5 text-center">
-                      <span class="rounded-full border px-2.5 py-0.5 text-xs font-medium ${row.healthBadgeClass || getBadgeClassByHealth(row.healthStatus)}">
-                        ${escapeHtml(row.healthStatus || 'Tercatat')}
+                      <span class="rounded-full border px-2.5 py-0.5 text-xs font-medium ${st.badgeClass}">
+                        ${escapeHtml(st.status)}
                       </span>
                     </td>
                     <td class="px-3 py-2.5 text-xs text-slate-600 whitespace-nowrap">${escapeHtml(row.pic || '-')}</td>
@@ -1884,7 +1901,7 @@
           <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
             <div>
               <h2 class="text-lg font-bold text-slate-900">IT Operations & WiFi SLA Report • Hotel Bintang 4</h2>
-              <p class="text-xs text-slate-500">${escapeHtml(activeCatObj.desc)}</p>
+              <p class="text-xs text-slate-500">${escapeHtml(activeCatObj.desc)} • Aturan Status: RSSI ≥ -60 dBm = Optimal (tanpa syarat SNR).</p>
             </div>
             <div class="no-print flex flex-wrap items-center gap-2">
               <span class="rounded-full bg-sky-50 text-sky-700 border border-sky-200 px-3 py-1 text-xs font-semibold">
@@ -1983,7 +2000,7 @@
           <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
             <div>
               <h2 class="text-lg font-bold text-slate-900">WiFi Site Survey & AP Inspection Form (2026–2027)</h2>
-              <p class="text-xs text-slate-500">Data & bukti foto otomatis dikompresi, lalu tersimpan ke <strong>Google Sheets & Google Drive</strong> dan tampil di <strong>WiFi Report</strong>.</p>
+              <p class="text-xs text-slate-500">Status otomatis dihitung dari RSSI (≥ -60 dBm = Optimal, tanpa syarat SNR) lalu tersimpan ke <strong>Google Sheets & Google Drive</strong>.</p>
             </div>
             <div class="flex items-center gap-2">
               <span class="rounded-full bg-sky-50 text-sky-700 border border-sky-200 px-3 py-1 text-xs font-semibold">
@@ -2034,19 +2051,19 @@
 
             <div>
               <label for="wfRssi" class="block text-xs font-semibold text-slate-700 mb-1">RSSI value (-dBm) <span class="text-rose-600">*</span></label>
-              <p class="text-[11px] text-slate-500 mb-1">Kekuatan sinyal pada AP / WiFi Analyzer (contoh: -49dBm).</p>
+              <p class="text-[11px] text-slate-500 mb-1">Acuan utama status: ≥ -60 dBm = Optimal (contoh: -49dBm).</p>
               <input id="wfRssi" type="text" required placeholder="-49dBm" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-sky-500 focus:outline-none" />
             </div>
 
             <div>
-              <label for="wfSnr" class="block text-xs font-semibold text-slate-700 mb-1">SNR value (dB)</label>
-              <p class="text-[11px] text-slate-500 mb-1">Nilai Signal-to-Noise Ratio dari AP Status Page.</p>
-              <input id="wfSnr" type="number" step="0.1" placeholder="Contoh: 28" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-sky-500 focus:outline-none" />
+              <label for="wfSnr" class="block text-xs font-semibold text-slate-700 mb-1">SNR value (dB) <span class="text-slate-400 font-normal">(Opsional / Tidak memengaruhi status)</span></label>
+              <p class="text-[11px] text-slate-500 mb-1">Dicatat saja bila tersedia, tidak menggugurkan status.</p>
+              <input id="wfSnr" type="number" step="0.1" placeholder="Opsional (contoh: 28)" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-sky-500 focus:outline-none" />
             </div>
 
             <div>
               <label for="wfThroughput" class="block text-xs font-semibold text-slate-700 mb-1">Local Throughput Testing value (Mbps) <span class="text-rose-600">*</span></label>
-              <p class="text-[11px] text-slate-500 mb-1">Hasil uji kecepatan lokal pada AP Status Page.</p>
+              <p class="text-[11px] text-slate-500 mb-1">Hasil uji kecepatan lokal / speedtest.</p>
               <input id="wfThroughput" type="number" min="0" step="0.1" required placeholder="Contoh: 220" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-sky-500 focus:outline-none" />
             </div>
 
@@ -2266,22 +2283,25 @@
         const header = ['ReportCategory', 'Date', 'Time', 'AreaType', 'AreaName', 'ClientsConnected', 'RSSI', 'SNR_dB', 'Throughput_Mbps', 'Status', 'ActionRecommendation', 'PIC', 'ImageFile', 'ImageURL'];
         const lines = [
           header.join(','),
-          ...rows.map((r) => [
-            `"${wifiReportCategory}"`,
-            normalizeDateToIso(r.date),
-            normalizeTimeToHhMm(r.time),
-            `"${r.areaType}"`,
-            `"${String(r.areaName).replace(/"/g, '""')}"`,
-            r.clientsConnected,
-            `"${String(r.rssi).replace(/"/g, '""')}"`,
-            r.snr,
-            r.throughputMbps,
-            `"${r.healthStatus}"`,
-            `"${String(getActionRecommendation(r)).replace(/"/g, '""')}"`,
-            `"${String(r.pic || '').replace(/"/g, '""')}"`,
-            `"${String(r.imageFileName || '').replace(/"/g, '""')}"`,
-            `"${String(r.imageUrl || '').replace(/"/g, '""')}"`,
-          ].join(',')),
+          ...rows.map((r) => {
+            const st = evaluateWifiHealth(r.rssi, r.snr, r.throughputMbps, r.areaType);
+            return [
+              `"${wifiReportCategory}"`,
+              normalizeDateToIso(r.date),
+              normalizeTimeToHhMm(r.time),
+              `"${r.areaType}"`,
+              `"${String(r.areaName).replace(/"/g, '""')}"`,
+              r.clientsConnected,
+              `"${String(r.rssi).replace(/"/g, '""')}"`,
+              r.snr,
+              r.throughputMbps,
+              `"${st.status}"`,
+              `"${String(getActionRecommendation(r)).replace(/"/g, '""')}"`,
+              `"${String(r.pic || '').replace(/"/g, '""')}"`,
+              `"${String(r.imageFileName || '').replace(/"/g, '""')}"`,
+              `"${String(r.imageUrl || '').replace(/"/g, '""')}"`,
+            ].join(',');
+          }),
         ];
         const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
         const url = URL.createObjectURL(blob);
