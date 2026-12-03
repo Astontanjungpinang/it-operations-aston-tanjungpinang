@@ -579,18 +579,33 @@
       }
     }
 
-    function normalizeDateToIso(str) {
-      if (!str) return TODAY_ISO;
-      if (/^\d{4}-\d{2}-\d{2}$/.test(str)) return str;
-      const parts = String(str).split('/');
-      if (parts.length === 3) {
-        const m = String(parts[0]).padStart(2, '0');
-        const d = String(parts[1]).padStart(2, '0');
-        const y = parts[2];
-        return `${y}-${m}-${d}`;
-      }
-      return String(str);
+    function normalizeDateToIso(val) {
+  if (!val) return TODAY_ISO;
+  if (val instanceof Date && !Number.isNaN(val.getTime())) {
+    const y = val.getFullYear();
+    const m = String(val.getMonth() + 1).padStart(2, '0');
+    const d = String(val.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+  const str = String(val).trim();
+  if (/^\d{4}-\d{2}-\d{2}/.test(str)) return str.slice(0, 10);
+  const isoMatch = str.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (isoMatch) {
+    return `${isoMatch[1]}-${isoMatch[2].padStart(2, '0')}-${isoMatch[3].padStart(2, '0')}`;
+  }
+  const slashParts = str.split(/[/-]/);
+  if (slashParts.length === 3) {
+    const a = Number(slashParts[0]);
+    const b = Number(slashParts[1]);
+    const y = Number(slashParts[2]);
+    if (!Number.isNaN(a) && !Number.isNaN(b) && !Number.isNaN(y)) {
+      const month = a > 12 ? b : a;
+      const day = a > 12 ? a : b;
+      return `${y}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
     }
+  }
+  return TODAY_ISO;
+}
 
     function getBadgeClassByHealth(status) {
       if (status === 'Optimal') return 'bg-emerald-50 text-emerald-700 border-emerald-200';
