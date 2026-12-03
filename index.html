@@ -212,7 +212,7 @@
         </div>
       </header>
 
-      <!-- Konten Halaman Dinamis (tanpa blok metadata tanggal/pra-isi/pengisi) -->
+      <!-- Konten Halaman Dinamis -->
       <main class="flex-1 p-4 sm:p-6 max-w-6xl w-full mx-auto space-y-5">
         <div id="viewContainer" class="space-y-5"></div>
       </main>
@@ -231,12 +231,8 @@
     // 1. KONFIGURASI GOOGLE SHEETS, SLA WIFI (TANPA SNR), HAK AKSES & DATA AWAL
     // =========================================================================
     const SHEETS_API_URL = 'https://script.google.com/macros/s/AKfycbzbWzdnb8txeFvj7RkAcayuTFJ1sBkviFmpIc7GAiyoLWpJMOzMXrH-dJPhuMGmekErUg/exec';
-    const STORAGE_KEY = 'it_ops_report_v9_aston_tanjungpinang';
+    const STORAGE_KEY = 'it_ops_report_v11_aston_tanjungpinang';
 
-    // rssiOnly: true -> penilaian status mengacu murni ke RSSI (tanpa melihat SNR)
-    // RSSI >= -60 dBm = Optimal
-    // RSSI >= -67 dBm = Perlu Pantau
-    // RSSI < -67 dBm = Perlu Tindakan
     const WIFI_SLA_CONFIG = {
       'Public Area': {
         rssiOptimal: -60,
@@ -280,12 +276,26 @@
 
     const TODAY_ISO = '2026-12-03';
 
+    function cloneData(obj) {
+      return JSON.parse(JSON.stringify(obj));
+    }
+
+    function safeCreateIcons() {
+      try {
+        if (window.lucide && typeof window.lucide.createIcons === 'function') {
+          window.lucide.createIcons();
+        }
+      } catch (err) {
+        console.warn('Lucide icon render skipped:', err);
+      }
+    }
+
     const DEFAULT_STATE = {
       activeTab: 'wifi',
       sidebarCollapsed: false,
       isLoggedIn: true,
       activeUserId: 1001,
-      rolePermissions: structuredClone(DEFAULT_ROLE_PERMISSIONS),
+      rolePermissions: cloneData(DEFAULT_ROLE_PERMISSIONS),
       users: [
         {
           id: 1001,
@@ -450,29 +460,29 @@
       const isLoggedIn = mergedUsers.length === 0 ? true : Boolean(rawObj?.isLoggedIn ?? true);
 
       return {
-        ...structuredClone(DEFAULT_STATE),
+        ...cloneData(DEFAULT_STATE),
         ...rawObj,
         rolePermissions: mergedRolePerms,
         users: mergedUsers,
         activeUserId: validActiveUser,
         isLoggedIn,
-        dailyLogs: Array.isArray(rawObj?.dailyLogs) ? rawObj.dailyLogs : structuredClone(DEFAULT_STATE.dailyLogs),
-        wifiInspections: Array.isArray(rawObj?.wifiInspections) ? rawObj.wifiInspections : structuredClone(DEFAULT_STATE.wifiInspections),
-        activities: Array.isArray(rawObj?.activities) ? rawObj.activities : structuredClone(DEFAULT_STATE.activities),
-        maintenances: Array.isArray(rawObj?.maintenances) ? rawObj.maintenances : structuredClone(DEFAULT_STATE.maintenances),
-        inventories: Array.isArray(rawObj?.inventories) ? rawObj.inventories : structuredClone(DEFAULT_STATE.inventories),
-        handovers: Array.isArray(rawObj?.handovers) ? rawObj.handovers : structuredClone(DEFAULT_STATE.handovers),
+        dailyLogs: Array.isArray(rawObj?.dailyLogs) ? rawObj.dailyLogs : cloneData(DEFAULT_STATE.dailyLogs),
+        wifiInspections: Array.isArray(rawObj?.wifiInspections) ? rawObj.wifiInspections : cloneData(DEFAULT_STATE.wifiInspections),
+        activities: Array.isArray(rawObj?.activities) ? rawObj.activities : cloneData(DEFAULT_STATE.activities),
+        maintenances: Array.isArray(rawObj?.maintenances) ? rawObj.maintenances : cloneData(DEFAULT_STATE.maintenances),
+        inventories: Array.isArray(rawObj?.inventories) ? rawObj.inventories : cloneData(DEFAULT_STATE.inventories),
+        handovers: Array.isArray(rawObj?.handovers) ? rawObj.handovers : cloneData(DEFAULT_STATE.handovers),
       };
     }
 
     function loadState() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return structuredClone(DEFAULT_STATE);
+        if (!raw) return cloneData(DEFAULT_STATE);
         return normalizeStateShape(JSON.parse(raw));
       } catch (err) {
         console.error('Gagal membaca localStorage:', err);
-        return structuredClone(DEFAULT_STATE);
+        return cloneData(DEFAULT_STATE);
       }
     }
 
@@ -886,7 +896,7 @@
         <span>${escapeHtml(message)}</span>
       `;
       container.appendChild(toast);
-      lucide.createIcons();
+      safeCreateIcons();
 
       setTimeout(() => {
         toast.style.opacity = '0';
@@ -939,10 +949,11 @@
       linkEl.href = bestHref;
       modal.classList.remove('hidden');
       modal.classList.add('flex');
-      lucide.createIcons();
+      safeCreateIcons();
     }
 
     function bindPasswordToggles(root = document) {
+      if (!root) return;
       root.querySelectorAll('[data-toggle-pass]').forEach((btn) => {
         if (btn.dataset.bound === '1') return;
         btn.dataset.bound = '1';
@@ -953,7 +964,7 @@
           const isPass = input.type === 'password';
           input.type = isPass ? 'text' : 'password';
           btn.innerHTML = `<i data-lucide="${isPass ? 'eye-off' : 'eye'}" class="w-4 h-4"></i>`;
-          lucide.createIcons();
+          safeCreateIcons();
         });
       });
     }
@@ -984,20 +995,22 @@
       const navHeading = document.getElementById('navHeading');
       const collapseLabel = document.getElementById('collapseLabel');
       const collapseIcon = document.getElementById('collapseIcon');
+      if (!navList || !sidebar) return;
+
       const allowedMenus = getUserAllowedMenus();
 
       if (state.sidebarCollapsed) {
         sidebar.classList.remove('lg:w-60');
         sidebar.classList.add('lg:w-20');
-        navHeading.classList.add('lg:hidden');
-        collapseLabel.classList.add('lg:hidden');
-        collapseIcon.setAttribute('data-lucide', 'chevron-right');
+        if (navHeading) navHeading.classList.add('lg:hidden');
+        if (collapseLabel) collapseLabel.classList.add('lg:hidden');
+        if (collapseIcon) collapseIcon.setAttribute('data-lucide', 'chevron-right');
       } else {
         sidebar.classList.remove('lg:w-20');
         sidebar.classList.add('lg:w-60');
-        navHeading.classList.remove('lg:hidden');
-        collapseLabel.classList.remove('lg:hidden');
-        collapseIcon.setAttribute('data-lucide', 'chevron-left');
+        if (navHeading) navHeading.classList.remove('lg:hidden');
+        if (collapseLabel) collapseLabel.classList.remove('lg:hidden');
+        if (collapseIcon) collapseIcon.setAttribute('data-lucide', 'chevron-left');
       }
 
       navList.innerHTML = NAV_ITEMS.map((item) => {
@@ -1052,7 +1065,7 @@
         });
       });
 
-      lucide.createIcons();
+      safeCreateIcons();
     }
 
     function getLast14DailyLogs() {
@@ -1229,6 +1242,7 @@
     };
 
     function initDailyCharts() {
+      if (!window.Chart) return;
       const last14 = getLast14DailyLogs();
       const labels = last14.map((d) => d.dateLabel);
       const clientValues = last14.map((d) => Number(d.uniqueClients));
@@ -1895,7 +1909,7 @@
                 ? `<input id="wfFilterDate" type="date" value="${escapeHtml(wifiFilterDate)}" class="rounded-xl border border-slate-300 px-3 py-1.5 text-xs sm:text-sm" />`
                 : `
                   <input id="wfFilterMonth" type="month" value="${escapeHtml(wifiFilterMonth)}" class="rounded-xl border border-slate-300 px-3 py-1.5 text-xs sm:text-sm" />
-                  <div class="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-slate-50/70 px-2.5 py-1 text-xs text-slate-700">
+                  <div class="inline-flex flex-wrap items-center gap-1.5 rounded-xl border border-slate-300 bg-slate-50/70 px-2.5 py-1 text-xs text-slate-700">
                     <span class="font-medium text-slate-500">Dari</span>
                     <input id="wfFilterFromDate" type="date" value="${escapeHtml(wifiFilterFromDate)}" class="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs text-slate-800 focus:border-sky-500 focus:outline-none" />
                     <span class="font-medium text-slate-500">s/d</span>
@@ -2916,7 +2930,7 @@
       });
 
       document.querySelectorAll('[data-switch-user]').forEach((btn) => {
-        btn.addEventListener('click', async () => {
+        btn.addEventListener('click', () => {
           const targetId = Number(btn.getAttribute('data-switch-user'));
           const user = state.users.find((u) => u.id === targetId);
           if (!user) return;
@@ -2942,4 +2956,230 @@
             title: 'Hapus User',
             message: `Hapus user "${user.name}" (@${user.username})?`,
             confirmText: 'Hapus User',
-            onConfirm
+            onConfirm: async () => {
+              state.users = state.users.filter((u) => u.id !== targetId);
+              if (selectedPermUserId === targetId) selectedPermUserId = null;
+              saveState();
+              renderAll();
+              showToast(`User "${user.name}" dihapus.`, 'info');
+              await postToSheets({ action: 'deleteUser', userId: targetId });
+            },
+          });
+        });
+      });
+    }
+
+    // =========================================================================
+    // 8. RENDER UTAMA & EVENT GLOBAL
+    // =========================================================================
+    function renderAll() {
+      try {
+        renderAuthVisibility();
+        if (!state.isLoggedIn) {
+          safeCreateIcons();
+          return;
+        }
+
+        ensureAccessibleActiveTab();
+        renderSidebar();
+
+        const container = document.getElementById('viewContainer');
+        if (!container) return;
+
+        switch (state.activeTab) {
+          case 'dashboard':
+            container.innerHTML = renderDashboardView();
+            break;
+          case 'activity':
+            container.innerHTML = renderSimpleListView(
+              'Activity Log Harian',
+              'Riwayat aktivitas IT Aston Tanjungpinang.',
+              ['Waktu', 'Kategori', 'Aktivitas', 'Petugas', 'Status'],
+              state.activities.map((a) => `<tr><td class="px-3 py-2.5">${escapeHtml(a.time)}</td><td class="px-3 py-2.5">${escapeHtml(a.category)}</td><td class="px-3 py-2.5 font-medium">${escapeHtml(a.title)}</td><td class="px-3 py-2.5">${escapeHtml(a.pic)}</td><td class="px-3 py-2.5">${escapeHtml(a.status)}</td></tr>`).join('')
+            );
+            break;
+          case 'wifi':
+            container.innerHTML = renderWifiView();
+            bindWifiInspectionEvents();
+            break;
+          case 'wifi-form':
+            container.innerHTML = renderWifiFormView();
+            bindWifiInspectionEvents();
+            break;
+          case 'maintenance':
+            container.innerHTML = renderSimpleListView(
+              'Maintenance',
+              'Jadwal dan riwayat perawatan.',
+              ['Tanggal', 'Perangkat', 'Jenis', 'Status', 'Catatan'],
+              state.maintenances.map((m) => `<tr><td class="px-3 py-2.5">${formatSlashDate(m.date)}</td><td class="px-3 py-2.5 font-medium">${escapeHtml(m.asset)}</td><td class="px-3 py-2.5">${escapeHtml(m.type)}</td><td class="px-3 py-2.5">${escapeHtml(m.status)}</td><td class="px-3 py-2.5">${escapeHtml(m.notes)}</td></tr>`).join('')
+            );
+            break;
+          case 'local-user':
+            container.innerHTML = renderLocalUserView();
+            break;
+          case 'inventory':
+            container.innerHTML = renderSimpleListView(
+              'Inventory Perangkat IT',
+              'Daftar perangkat keras operasional.',
+              ['Kode Aset', 'Nama Perangkat', 'Kategori', 'Lokasi', 'Kondisi'],
+              state.inventories.map((i) => `<tr><td class="px-3 py-2.5 font-mono text-xs">${escapeHtml(i.code)}</td><td class="px-3 py-2.5 font-medium">${escapeHtml(i.name)}</td><td class="px-3 py-2.5">${escapeHtml(i.category)}</td><td class="px-3 py-2.5">${escapeHtml(i.location)}</td><td class="px-3 py-2.5">${escapeHtml(i.condition)}</td></tr>`).join('')
+            );
+            break;
+          case 'serah-terima':
+            container.innerHTML = renderSimpleListView(
+              'Serah Terima Shift',
+              'Catatan pergantian shift IT.',
+              ['Tanggal', 'Dari Shift', 'Ke Shift', 'Petugas', 'Ringkasan'],
+              state.handovers.map((h) => `<tr><td class="px-3 py-2.5">${formatSlashDate(h.date)}</td><td class="px-3 py-2.5">${escapeHtml(h.fromShift)}</td><td class="px-3 py-2.5">${escapeHtml(h.toShift)}</td><td class="px-3 py-2.5">${escapeHtml(h.officer)}</td><td class="px-3 py-2.5">${escapeHtml(h.summary)}</td></tr>`).join('')
+            );
+            break;
+          case 'daily':
+          default:
+            container.innerHTML = renderDailyView();
+            initDailyCharts();
+            bindDailyEvents();
+            break;
+        }
+
+        bindSubViewEvents();
+        safeCreateIcons();
+      } catch (err) {
+        console.error('Render error:', err);
+      }
+    }
+
+    function bindGlobalEvents() {
+      document.getElementById('syncSheetsBtn')?.addEventListener('click', () => {
+        syncFromSheets(true);
+      });
+
+      document.getElementById('closeImagePreviewBtn')?.addEventListener('click', () => {
+        const modal = document.getElementById('imagePreviewModal');
+        modal?.classList.add('hidden');
+        modal?.classList.remove('flex');
+      });
+
+      document.getElementById('imagePreviewModal')?.addEventListener('click', (e) => {
+        if (e.target.id === 'imagePreviewModal') {
+          e.target.classList.add('hidden');
+          e.target.classList.remove('flex');
+        }
+      });
+
+      document.getElementById('loginForm')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const username = document.getElementById('loginUsername').value.trim().toLowerCase();
+        const password = document.getElementById('loginPassword').value;
+        const loginBtn = document.getElementById('loginSubmitBtn');
+        if (loginBtn) {
+          loginBtn.disabled = true;
+          loginBtn.textContent = 'Memeriksa akun...';
+        }
+
+        const inputHash = await sha256(password);
+        const findUserMatch = () => state.users.find((u) => {
+          const sameUser = String(u.username || '').trim().toLowerCase() === username;
+          if (!sameUser) return false;
+          const storedHash = String(u.passwordHash || '').trim().toLowerCase();
+          if (storedHash) return storedHash === inputHash;
+          return u.password === password;
+        });
+
+        let matched = findUserMatch();
+
+        if (!matched && isSheetsConfigured()) {
+          await syncFromSheets(false);
+          matched = findUserMatch();
+        }
+
+        if (loginBtn) {
+          loginBtn.disabled = false;
+          loginBtn.textContent = 'Masuk ke Aplikasi';
+        }
+
+        if (!matched) {
+          showToast('Username atau password tidak sesuai. Pastikan password terbaru sudah di-sync.', 'error');
+          return;
+        }
+
+        state.activeUserId = matched.id;
+        state.isLoggedIn = true;
+        ensureAccessibleActiveTab();
+        saveState();
+        document.getElementById('loginForm').reset();
+        renderAll();
+        showToast(`Selamat datang kembali, ${matched.name}!`);
+      });
+
+      document.getElementById('collapseBtn')?.addEventListener('click', () => {
+        state.sidebarCollapsed = !state.sidebarCollapsed;
+        saveState();
+        renderSidebar();
+      });
+
+      const mobileMenuBtn = document.getElementById('mobileMenuBtn');
+      const navList = document.getElementById('navList');
+      if (mobileMenuBtn && navList) {
+        navList.classList.add('hidden', 'lg:block');
+        mobileMenuBtn.addEventListener('click', () => {
+          navList.classList.toggle('hidden');
+        });
+      }
+
+      document.getElementById('exportJsonBtn')?.addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `aston-tanjungpinang-it-report-${TODAY_ISO}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('File laporan JSON berhasil diunduh.');
+      });
+
+      document.getElementById('printReportBtn')?.addEventListener('click', () => window.print());
+
+      document.getElementById('logoutBtn')?.addEventListener('click', () => {
+        openConfirmModal({
+          title: 'Keluar dari Sesi',
+          message: 'Apakah Anda ingin keluar dari sesi saat ini?',
+          confirmText: 'Keluar',
+          onConfirm: () => {
+            state.isLoggedIn = false;
+            saveState();
+            renderAll();
+          },
+        });
+      });
+
+      document.getElementById('resetDemoBtn')?.addEventListener('click', () => {
+        openConfirmModal({
+          title: 'Reset Data Awal',
+          message: 'Kembalikan data cache lokal ke setelan awal Aston Tanjungpinang?',
+          confirmText: 'Reset Sekarang',
+          onConfirm: () => {
+            state = cloneData(DEFAULT_STATE);
+            selectedPermUserId = null;
+            saveState();
+            renderAll();
+            showToast('Data lokal dikembalikan ke setelan awal.');
+          },
+        });
+      });
+    }
+
+    async function bootstrapApp() {
+      setMonthlyRangeFromMonth(wifiFilterMonth);
+      bindGlobalEvents();
+      renderAll();
+      await syncFromSheets(false);
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', bootstrapApp);
+    } else {
+      bootstrapApp();
+    }
+  </script>
+</body>
+</html>
