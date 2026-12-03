@@ -285,11 +285,13 @@
     // - checkThroughput: true (ikut menentukan status) / false (hanya RSSI & SNR yang menentukan status)
     const WIFI_SLA_CONFIG = {
       'Public Area': {
+        // Sinyal kuat / tercover baik: nilai dBm >= -60 (contoh: -58 dBm, -49 dBm, -42 dBm)
         rssiOptimal: -60,
+        // Sinyal cukup / perlu dipantau: antara -67 dBm s.d. -60 dBm
         rssiMonitor: -67,
-        snrOptimal: 0,
-        snrMonitor: 0,
-        minThroughput: 10-15,
+        snrOptimal: 25,
+        snrMonitor: 15,
+        minThroughput: 15,
         checkThroughput: true,
       },
       'Rooms': {
@@ -297,7 +299,7 @@
         rssiMonitor: -67,
         snrOptimal: 25,
         snrMonitor: 15,
-        minThroughput: 10-15,
+        minThroughput: 15,
         checkThroughput: true,
       },
     };
@@ -1407,6 +1409,7 @@
       const cleaned = String(val ?? '').replace(/dbm/i, '').trim();
       const num = parseFloat(cleaned);
       if (Number.isNaN(num)) return -65;
+      // RSSI WiFi selalu negatif (dBm); jika tertulis positif misal 55, jadikan -55
       return num > 0 ? -num : num;
     }
 
