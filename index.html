@@ -231,7 +231,7 @@
     // 1. KONFIGURASI GOOGLE SHEETS, SLA WIFI (TANPA SNR), HAK AKSES & DATA AWAL
     // =========================================================================
     const SHEETS_API_URL = 'https://script.google.com/macros/s/AKfycbzbWzdnb8txeFvj7RkAcayuTFJ1sBkviFmpIc7GAiyoLWpJMOzMXrH-dJPhuMGmekErUg/exec';
-    const STORAGE_KEY = 'it_ops_report_v11_aston_tanjungpinang';
+    const STORAGE_KEY = 'it_ops_report_v12_aston_tanjungpinang';
 
     const WIFI_SLA_CONFIG = {
       'Public Area': {
@@ -385,7 +385,7 @@
     let showTransferTable = false;
 
     let wifiReportCategory = 'sla';
-    let wifiReportMode = 'daily';
+    let wifiReportMode = 'monthly';
     let wifiFilterDate = TODAY_ISO;
     let wifiFilterMonth = '2026-12';
     let wifiFilterFromDate = '2026-12-01';
@@ -754,7 +754,7 @@
 
           if (remoteWifi.length > 0) {
             state.wifiInspections = remoteWifi.reverse();
-            if (wifiReportMode === 'daily' && !remoteWifi.some((x) => x.date === wifiFilterDate)) {
+            if (!remoteWifi.some((x) => x.date.startsWith(wifiFilterMonth))) {
               wifiFilterDate = remoteWifi[0].date;
               setMonthlyRangeFromMonth(remoteWifi[0].date.slice(0, 7));
             }
@@ -1406,7 +1406,7 @@
     }
 
     // =========================================================================
-    // 6. MENU WIFI REPORT (FILTER TANGGAL DARI s/d TANGGAL SEJAJAR BULAN) & FORM
+    // 6. MENU WIFI REPORT (FILTER BULANAN + DARI s/d TANGGAL SEJAJAR) & FORM
     // =========================================================================
     const REPORT_CATEGORIES = [
       { id: 'sla', label: 'WiFi & AP SLA', desc: 'Rekap RSSI (tanpa syarat SNR), throughput, dan bukti screenshot AP Status Page.' },
@@ -1906,15 +1906,23 @@
 
             <div class="no-print flex flex-wrap items-center gap-2">
               ${wifiReportMode === 'daily'
-                ? `<input id="wfFilterDate" type="date" value="${escapeHtml(wifiFilterDate)}" class="rounded-xl border border-slate-300 px-3 py-1.5 text-xs sm:text-sm" />`
+                ? `
+                  <div class="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-slate-50/70 px-2.5 py-1 text-xs text-slate-700">
+                    <span class="font-medium text-slate-500">Tanggal</span>
+                    <input id="wfFilterDate" type="date" value="${escapeHtml(wifiFilterDate)}" class="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs text-slate-800 focus:border-sky-500 focus:outline-none" />
+                  </div>
+                `
                 : `
-                  <input id="wfFilterMonth" type="month" value="${escapeHtml(wifiFilterMonth)}" class="rounded-xl border border-slate-300 px-3 py-1.5 text-xs sm:text-sm" />
+                  <div class="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-slate-50/70 px-2.5 py-1 text-xs text-slate-700">
+                    <span class="font-medium text-slate-500">Bulan</span>
+                    <input id="wfFilterMonth" type="month" value="${escapeHtml(wifiFilterMonth)}" class="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs text-slate-800 focus:border-sky-500 focus:outline-none" />
+                  </div>
                   <div class="inline-flex flex-wrap items-center gap-1.5 rounded-xl border border-slate-300 bg-slate-50/70 px-2.5 py-1 text-xs text-slate-700">
                     <span class="font-medium text-slate-500">Dari</span>
                     <input id="wfFilterFromDate" type="date" value="${escapeHtml(wifiFilterFromDate)}" class="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs text-slate-800 focus:border-sky-500 focus:outline-none" />
                     <span class="font-medium text-slate-500">s/d</span>
                     <input id="wfFilterToDate" type="date" value="${escapeHtml(wifiFilterToDate)}" class="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs text-slate-800 focus:border-sky-500 focus:outline-none" />
-                    <button id="wfResetRangeBtn" type="button" title="Reset ke seluruh tanggal pada bulan terpilih" class="rounded-lg px-1.5 py-1 text-[11px] font-semibold text-sky-700 hover:bg-sky-100 transition">
+                    <button id="wfResetRangeBtn" type="button" title="Reset ke seluruh tanggal pada bulan terpilih" class="rounded-lg px-2 py-1 text-[11px] font-semibold text-sky-700 hover:bg-sky-100 transition">
                       Reset
                     </button>
                   </div>
