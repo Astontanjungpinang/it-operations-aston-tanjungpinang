@@ -278,29 +278,24 @@
     const SHEETS_API_URL = 'https://script.google.com/macros/s/AKfycbzbWzdnb8txeFvj7RkAcayuTFJ1sBkviFmpIc7GAiyoLWpJMOzMXrH-dJPhuMGmekErUg/exec';
     const STORAGE_KEY = 'it_ops_report_v7_aston_tanjungpinang';
 
-    // Sesuaikan ambang batas kalkulasi Status Pantauan (Optimal / Perlu Pantau / Perlu Tindakan)
-    // - rssiOptimal & rssiMonitor: nilai dBm (contoh: -60 lebih kuat dari -67)
-    // - snrOptimal & snrMonitor: nilai dB (contoh: >= 25 Optimal, >= 15 Perlu Pantau)
-    // - minThroughput: target Mbps (contoh: 15 Mbps jika ingin menyesuaikan kondisi aktual lapangan)
-    // - checkThroughput: true (ikut menentukan status) / false (hanya RSSI & SNR yang menentukan status)
     const WIFI_SLA_CONFIG = {
       'Public Area': {
-        // Sinyal kuat / tercover baik: nilai dBm >= -60 (contoh: -58 dBm, -49 dBm, -42 dBm)
         rssiOptimal: -60,
-        // Sinyal cukup / perlu dipantau: antara -67 dBm s.d. -60 dBm
         rssiMonitor: -67,
-        snrOptimal: 0,
-        snrMonitor: 0,
+        snrOptimal: 25,
+        snrMonitor: 15,
         minThroughput: 15,
         checkThroughput: true,
+        rssiOnly: false,
       },
       'Rooms': {
         rssiOptimal: -60,
         rssiMonitor: -67,
-        snrOptimal: 0,
-        snrMonitor: 0,
+        snrOptimal: 25,
+        snrMonitor: 15,
         minThroughput: 15,
         checkThroughput: true,
+        rssiOnly: false,
       },
     };
 
@@ -326,7 +321,6 @@
 
     const TODAY_ISO = '2026-12-01';
 
-    // SHA-256('@stp2023') = 1c6e85997654298b24f68416254a1f5253e6372d97149252d4e897f62f98f4d4
     const DEFAULT_STATE = {
       activeTab: 'wifi',
       sidebarCollapsed: false,
@@ -560,7 +554,7 @@
     }
 
     // =========================================================================
-    // 2. HASH PASSWORD, KOMPRESI GAMBAR & KONEKSI GOOGLE SHEETS
+    // 2. HASH PASSWORD, KOMPRESI GAMBAR, URL DRIVE & KONEKSI GOOGLE SHEETS
     // =========================================================================
     async function sha256(text) {
       const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
@@ -591,6 +585,57 @@
         };
         reader.readAsDataURL(file);
       });
+    }
+
+    function extractGoogleDriveFileId(rawUrl) {
+      const str = String(rawUrl || '').trim();
+      if (!str) return '';
+      const patterns = [
+        /\/file\/d\/([a-zA-Z0-9_-]{10,})/,
+        /[?&]id=([a-zA-Z0-9_-]{10,})/,
+        /\/d\/([a-zA-Z0-9_-]{10,})/,
+        /thumbnail\?id=([a-zA-Z0-9_-]{10,})/,
+      ];
+      for (const re of patterns) {
+        const m = str.match(re);
+        if (m && m[1]) return m[1];
+      }
+      return '';
+    }
+
+    // Mengembalikan { imgSrc, fallbackSrc, viewHref } agar gambar Drive bisa tampil di <img>
+    function resolveApImageSources(row) {
+      if (row.imageDataUrl && String(row.imageDataUrl).startsWith('data:image')) {
+        return {
+          imgSrc: row.imageDataUrl,
+          fallbackSrc: row.imageUrl || row.imageDataUrl,
+          viewHref: row.imageUrl || row.imageDataUrl,
+        };
+      }
+
+      const rawUrl = String(row.imageUrl || row.imageFileName || '').trim();
+      if (!rawUrl || rawUrl === '-') {
+        return { imgSrc: '', fallbackSrc: '', viewHref: '' };
+      }
+
+      if (rawUrl.startsWith('data:image')) {
+        return { imgSrc: rawUrl, fallbackSrc: rawUrl, viewHref: rawUrl };
+      }
+
+      const fileId = extractGoogleDriveFileId(rawUrl);
+      if (fileId) {
+        return {
+          imgSrc: `https://drive.google.com/thumbnail?id=${fileId}&sz=w1000`,
+          fallbackSrc: `https://lh3.googleusercontent.com/d/${fileId}=w1000`,
+          viewHref: rawUrl.startsWith('http') ? rawUrl : `https://drive.google.com/file/d/${fileId}/view`,
+        };
+      }
+
+      if (/^https?:\/\//i.test(rawUrl)) {
+        return { imgSrc: rawUrl, fallbackSrc: rawUrl, viewHref: rawUrl };
+      }
+
+      return { imgSrc: '', fallbackSrc: '', viewHref: '' };
     }
 
     function isSheetsConfigured() {
@@ -710,6 +755,7 @@
             const timeClean = normalizeTimeToHhMm(w.time);
             const areaType = w.areaType || 'Public Area';
             const computed = evaluateWifiHealth(w.rssi, w.snr, w.throughputMbps, areaType);
+            const rawImgField = String(w.imageUrl || w.image_url || w.image || w.imageFileName || '').trim();
 
             return {
               id: Number(w.id) || (9000 + idx),
@@ -723,7 +769,7 @@
               throughputMbps: String(w.throughputMbps || '0'),
               imageFileName: String(w.imageFileName || '-'),
               imageDataUrl: '',
-              imageUrl: String(w.imageUrl || ''),
+              imageUrl: rawImgField,
               healthStatus: computed.status,
               healthBadgeClass: computed.badgeClass,
               pic: String(w.pic || '-'),
@@ -919,9 +965,13 @@
       const linkEl = document.getElementById('imagePreviewLink');
       if (!modal || !imgEl) return;
 
+      const fileId = extractGoogleDriveFileId(srcUrl);
+      const bestSrc = fileId ? `https://drive.google.com/thumbnail?id=${fileId}&sz=w1600` : srcUrl;
+      const bestHref = fileId ? `https://drive.google.com/file/d/${fileId}/view` : srcUrl;
+
       titleEl.textContent = title || 'AP Status Page';
-      imgEl.src = srcUrl;
-      linkEl.href = srcUrl;
+      imgEl.src = bestSrc;
+      linkEl.href = bestHref;
       modal.classList.remove('hidden');
       modal.classList.add('flex');
       lucide.createIcons();
@@ -1409,46 +1459,45 @@
       const cleaned = String(val ?? '').replace(/dbm/i, '').trim();
       const num = parseFloat(cleaned);
       if (Number.isNaN(num)) return -65;
-      // RSSI WiFi selalu negatif (dBm); jika tertulis positif misal 55, jadikan -55
       return num > 0 ? -num : num;
     }
 
     function evaluateWifiHealth(rssiRaw, snrRaw, throughputRaw, areaType) {
-  const cfg = WIFI_SLA_CONFIG[areaType] || WIFI_SLA_CONFIG['Public Area'];
-  const rssi = parseRssiNumber(rssiRaw);
-  const snr = parseFloat(snrRaw);
-  const throughput = parseFloat(throughputRaw);
+      const cfg = WIFI_SLA_CONFIG[areaType] || WIFI_SLA_CONFIG['Public Area'];
+      const rssi = parseRssiNumber(rssiRaw);
+      const snr = parseFloat(snrRaw);
+      const throughput = parseFloat(throughputRaw);
 
-  const hasSnr = snrRaw !== '' && snrRaw !== null && !Number.isNaN(snr);
-  const hasTp = throughputRaw !== '' && throughputRaw !== null && !Number.isNaN(throughput);
+      const hasSnr = snrRaw !== '' && snrRaw !== null && !Number.isNaN(snr);
+      const hasTp = throughputRaw !== '' && throughputRaw !== null && !Number.isNaN(throughput);
 
-  const rssiIsOptimal = rssi >= cfg.rssiOptimal;
-  const rssiIsMonitor = rssi >= cfg.rssiMonitor;
+      const rssiIsOptimal = rssi >= cfg.rssiOptimal;
+      const rssiIsMonitor = rssi >= cfg.rssiMonitor;
 
-  if (cfg.rssiOnly) {
-    if (rssiIsOptimal) {
-      return { status: 'Optimal', badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200' };
+      if (cfg.rssiOnly) {
+        if (rssiIsOptimal) {
+          return { status: 'Optimal', badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200' };
+        }
+        if (rssiIsMonitor) {
+          return { status: 'Perlu Pantau', badgeClass: 'bg-amber-50 text-amber-700 border-amber-200' };
+        }
+        return { status: 'Perlu Tindakan', badgeClass: 'bg-rose-50 text-rose-700 border-rose-200' };
+      }
+
+      const snrIsOptimal = !hasSnr || snr >= cfg.snrOptimal;
+      const snrIsMonitor = !hasSnr || snr >= cfg.snrMonitor;
+
+      const tpIsOptimal = !cfg.checkThroughput || !hasTp || throughput >= cfg.minThroughput;
+      const tpIsMonitor = !cfg.checkThroughput || !hasTp || throughput >= cfg.minThroughput * 0.5;
+
+      if (rssiIsOptimal && snrIsOptimal && tpIsOptimal) {
+        return { status: 'Optimal', badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200' };
+      }
+      if (rssiIsMonitor && snrIsMonitor && tpIsMonitor) {
+        return { status: 'Perlu Pantau', badgeClass: 'bg-amber-50 text-amber-700 border-amber-200' };
+      }
+      return { status: 'Perlu Tindakan', badgeClass: 'bg-rose-50 text-rose-700 border-rose-200' };
     }
-    if (rssiIsMonitor) {
-      return { status: 'Perlu Pantau', badgeClass: 'bg-amber-50 text-amber-700 border-amber-200' };
-    }
-    return { status: 'Perlu Tindakan', badgeClass: 'bg-rose-50 text-rose-700 border-rose-200' };
-  }
-
-  const snrIsOptimal = !hasSnr || snr >= cfg.snrOptimal;
-  const snrIsMonitor = !hasSnr || snr >= cfg.snrMonitor;
-
-  const tpIsOptimal = !cfg.checkThroughput || !hasTp || throughput >= cfg.minThroughput;
-  const tpIsMonitor = !cfg.checkThroughput || !hasTp || throughput >= cfg.minThroughput * 0.5;
-
-  if (rssiIsOptimal && snrIsOptimal && tpIsOptimal) {
-    return { status: 'Optimal', badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200' };
-  }
-  if (rssiIsMonitor && snrIsMonitor && tpIsMonitor) {
-    return { status: 'Perlu Pantau', badgeClass: 'bg-amber-50 text-amber-700 border-amber-200' };
-  }
-  return { status: 'Perlu Tindakan', badgeClass: 'bg-rose-50 text-rose-700 border-rose-200' };
-}
 
     function getActionRecommendation(row) {
       const cfg = WIFI_SLA_CONFIG[row.areaType] || WIFI_SLA_CONFIG['Public Area'];
@@ -1460,11 +1509,54 @@
       if (rssi < cfg.rssiMonitor) actions.push('Cek posisi/daya pancar AP atau tambah titik AP');
       else if (rssi < cfg.rssiOptimal) actions.push('Evaluasi redaman dinding/pintu area');
 
-      if (!Number.isNaN(snr) && snr < cfg.snrOptimal) actions.push('Optimasi channel WiFi & kurangi interferensi');
-      if (cfg.checkThroughput && !Number.isNaN(tp) && tp < cfg.minThroughput) actions.push('Cek uplink switch, kabel UTP, atau beban client');
+      if (!cfg.rssiOnly && !Number.isNaN(snr) && snr < cfg.snrOptimal) actions.push('Optimasi channel WiFi & kurangi interferensi');
+      if (!cfg.rssiOnly && cfg.checkThroughput && !Number.isNaN(tp) && tp < cfg.minThroughput) actions.push('Cek uplink switch, kabel UTP, atau beban client');
 
       if (!actions.length) return 'Pertahankan konfigurasi saat ini & pantau berkala';
       return actions.join(' • ');
+    }
+
+    function renderApImageCell(row, titleText) {
+      const { imgSrc, fallbackSrc, viewHref } = resolveApImageSources(row);
+      if (!imgSrc && !viewHref) {
+        return `<span class="text-xs text-slate-400">-</span>`;
+      }
+
+      const safeTitle = escapeHtml(titleText);
+      const safeView = escapeHtml(viewHref || imgSrc);
+      const safeFallback = escapeHtml(fallbackSrc || imgSrc);
+
+      return `
+        <div class="inline-flex flex-col items-center gap-1">
+          ${imgSrc ? `
+            <button
+              type="button"
+              data-preview-img="${safeView}"
+              data-preview-title="${safeTitle}"
+              class="group inline-flex items-center justify-center rounded-lg border border-slate-200 bg-slate-50 p-0.5 hover:ring-2 hover:ring-sky-400 transition"
+              title="Klik untuk memperbesar gambar"
+            >
+              <img
+                src="${escapeHtml(imgSrc)}"
+                alt="${escapeHtml(row.imageFileName || 'AP Status')}"
+                loading="lazy"
+                onerror="if (!this.dataset.fbDone && '${safeFallback}') { this.dataset.fbDone = '1'; this.src = '${safeFallback}'; } else { this.closest('button').classList.add('hidden'); this.parentElement.querySelector('[data-img-fallback]').classList.remove('hidden'); }"
+                class="h-10 w-14 object-cover rounded-md"
+              />
+            </button>
+          ` : ''}
+          <a
+            href="${safeView}"
+            target="_blank"
+            rel="noopener noreferrer"
+            data-img-fallback
+            class="${imgSrc ? 'hidden' : 'inline-flex'} items-center gap-1 rounded-md border border-sky-200 bg-sky-50 px-2 py-1 text-[11px] font-medium text-sky-700 hover:bg-sky-100 transition"
+          >
+            <i data-lucide="external-link" class="w-3 h-3"></i>
+            <span>Lihat Bukti</span>
+          </a>
+        </div>
+      `;
     }
 
     function getFilteredWifiInspections() {
@@ -1635,12 +1727,13 @@
         const roomsRows = filtered.filter((r) => r.areaType === 'Rooms');
         const pubRows = filtered.filter((r) => r.areaType === 'Public Area');
         const renderGroupRows = (rows, groupLabel) => rows.length ? rows.map((row) => {
-          const previewImg = row.imageUrl || row.imageDataUrl;
+          const isoDate = normalizeDateToIso(row.date);
+          const timeClean = normalizeTimeToHhMm(row.time);
           return `
             <tr class="hover:bg-slate-50/70">
               <td class="px-3 py-2.5 text-xs font-semibold text-slate-500">${escapeHtml(groupLabel)}</td>
               <td class="px-3 py-2.5 font-semibold text-slate-900">${escapeHtml(row.areaName)}</td>
-              <td class="px-3 py-2.5 text-xs text-slate-500 tabular-nums">${escapeHtml(normalizeDateToIso(row.date))} ${escapeHtml(normalizeTimeToHhMm(row.time))}</td>
+              <td class="px-3 py-2.5 text-xs text-slate-500 tabular-nums">${escapeHtml(isoDate)} ${escapeHtml(timeClean)}</td>
               <td class="px-3 py-2.5 text-right font-mono text-xs tabular-nums">${escapeHtml(row.rssi)}</td>
               <td class="px-3 py-2.5 text-right tabular-nums">${row.snr !== '' ? `${escapeHtml(row.snr)} dB` : '-'}</td>
               <td class="px-3 py-2.5 text-right font-semibold text-sky-700 tabular-nums">${escapeHtml(row.throughputMbps)} Mbps</td>
@@ -1648,12 +1741,7 @@
                 <span class="rounded-full border px-2.5 py-0.5 text-xs font-medium ${row.healthBadgeClass || getBadgeClassByHealth(row.healthStatus)}">${escapeHtml(row.healthStatus || 'Tercatat')}</span>
               </td>
               <td class="px-3 py-2.5 text-center">
-                ${previewImg
-                  ? `<button type="button" data-preview-img="${escapeHtml(previewImg)}" data-preview-title="${escapeHtml(row.areaName + ' • ' + normalizeDateToIso(row.date))}" class="inline-flex items-center">
-                      <img src="${escapeHtml(previewImg)}" alt="AP Status" class="h-9 w-12 object-cover rounded-lg border border-slate-200" />
-                    </button>`
-                  : `<span class="text-xs text-slate-400">-</span>`
-                }
+                ${renderApImageCell(row, `${row.areaName} • ${isoDate} ${timeClean}`)}
               </td>
             </tr>
           `;
@@ -1744,7 +1832,6 @@
             </thead>
             <tbody class="divide-y divide-slate-100 bg-white">
               ${filtered.length ? filtered.map((row) => {
-                const previewImg = row.imageUrl || row.imageDataUrl;
                 const isoDate = normalizeDateToIso(row.date);
                 const timeClean = normalizeTimeToHhMm(row.time);
                 return `
@@ -1765,12 +1852,7 @@
                     </td>
                     <td class="px-3 py-2.5 text-xs text-slate-600 whitespace-nowrap">${escapeHtml(row.pic || '-')}</td>
                     <td class="px-3 py-2.5 text-center">
-                      ${previewImg
-                        ? `<button type="button" data-preview-img="${escapeHtml(previewImg)}" data-preview-title="${escapeHtml(row.areaName + ' • ' + isoDate + ' ' + timeClean)}" class="group inline-flex flex-col items-center gap-1">
-                            <img src="${escapeHtml(previewImg)}" alt="${escapeHtml(row.imageFileName || 'AP Status')}" class="h-10 w-14 object-cover rounded-lg border border-slate-200 group-hover:ring-2 group-hover:ring-sky-400 transition" />
-                          </button>`
-                        : `<span class="text-xs text-slate-500">${escapeHtml(row.imageFileName || '-')}</span>`
-                      }
+                      ${renderApImageCell(row, `${row.areaName} • ${isoDate} ${timeClean}`)}
                     </td>
                     <td class="no-print px-3 py-2.5 text-right">
                       <button type="button" data-delete-wifi-insp="${row.id}" title="Hapus log" class="rounded-lg p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition">
