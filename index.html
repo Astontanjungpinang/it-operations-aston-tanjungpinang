@@ -1414,31 +1414,41 @@
     }
 
     function evaluateWifiHealth(rssiRaw, snrRaw, throughputRaw, areaType) {
-      const cfg = WIFI_SLA_CONFIG[areaType] || WIFI_SLA_CONFIG['Public Area'];
-      const rssi = parseRssiNumber(rssiRaw);
-      const snr = parseFloat(snrRaw);
-      const throughput = parseFloat(throughputRaw);
+  const cfg = WIFI_SLA_CONFIG[areaType] || WIFI_SLA_CONFIG['Public Area'];
+  const rssi = parseRssiNumber(rssiRaw);
+  const snr = parseFloat(snrRaw);
+  const throughput = parseFloat(throughputRaw);
 
-      const hasSnr = snrRaw !== '' && snrRaw !== null && !Number.isNaN(snr);
-      const hasTp = throughputRaw !== '' && throughputRaw !== null && !Number.isNaN(throughput);
+  const hasSnr = snrRaw !== '' && snrRaw !== null && !Number.isNaN(snr);
+  const hasTp = throughputRaw !== '' && throughputRaw !== null && !Number.isNaN(throughput);
 
-      const rssiIsOptimal = rssi >= cfg.rssiOptimal;
-      const rssiIsMonitor = rssi >= cfg.rssiMonitor;
+  const rssiIsOptimal = rssi >= cfg.rssiOptimal;
+  const rssiIsMonitor = rssi >= cfg.rssiMonitor;
 
-      const snrIsOptimal = !hasSnr || snr >= cfg.snrOptimal;
-      const snrIsMonitor = !hasSnr || snr >= cfg.snrMonitor;
-
-      const tpIsOptimal = !cfg.checkThroughput || !hasTp || throughput >= cfg.minThroughput;
-      const tpIsMonitor = !cfg.checkThroughput || !hasTp || throughput >= cfg.minThroughput * 0.5;
-
-      if (rssiIsOptimal && snrIsOptimal && tpIsOptimal) {
-        return { status: 'Optimal', badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200' };
-      }
-      if (rssiIsMonitor && snrIsMonitor && tpIsMonitor) {
-        return { status: 'Perlu Pantau', badgeClass: 'bg-amber-50 text-amber-700 border-amber-200' };
-      }
-      return { status: 'Perlu Tindakan', badgeClass: 'bg-rose-50 text-rose-700 border-rose-200' };
+  if (cfg.rssiOnly) {
+    if (rssiIsOptimal) {
+      return { status: 'Optimal', badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200' };
     }
+    if (rssiIsMonitor) {
+      return { status: 'Perlu Pantau', badgeClass: 'bg-amber-50 text-amber-700 border-amber-200' };
+    }
+    return { status: 'Perlu Tindakan', badgeClass: 'bg-rose-50 text-rose-700 border-rose-200' };
+  }
+
+  const snrIsOptimal = !hasSnr || snr >= cfg.snrOptimal;
+  const snrIsMonitor = !hasSnr || snr >= cfg.snrMonitor;
+
+  const tpIsOptimal = !cfg.checkThroughput || !hasTp || throughput >= cfg.minThroughput;
+  const tpIsMonitor = !cfg.checkThroughput || !hasTp || throughput >= cfg.minThroughput * 0.5;
+
+  if (rssiIsOptimal && snrIsOptimal && tpIsOptimal) {
+    return { status: 'Optimal', badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200' };
+  }
+  if (rssiIsMonitor && snrIsMonitor && tpIsMonitor) {
+    return { status: 'Perlu Pantau', badgeClass: 'bg-amber-50 text-amber-700 border-amber-200' };
+  }
+  return { status: 'Perlu Tindakan', badgeClass: 'bg-rose-50 text-rose-700 border-rose-200' };
+}
 
     function getActionRecommendation(row) {
       const cfg = WIFI_SLA_CONFIG[row.areaType] || WIFI_SLA_CONFIG['Public Area'];
