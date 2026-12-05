@@ -247,7 +247,7 @@
     // 1. KONFIGURASI GOOGLE SHEETS, SLA WIFI (TANPA SNR), HAK AKSES & DATA AWAL
     // =========================================================================
     const SHEETS_API_URL = 'https://script.google.com/macros/s/AKfycbzbWzdnb8txeFvj7RkAcayuTFJ1sBkviFmpIc7GAiyoLWpJMOzMXrH-dJPhuMGmekErUg/exec';
-    const STORAGE_KEY = 'it_ops_report_v15_aston_tanjungpinang';
+    const STORAGE_KEY = 'it_ops_report_v16_aston_tanjungpinang';
 
     const WIFI_SLA_CONFIG = {
       'Public Area': {
@@ -291,6 +291,15 @@
       'IT Trainee': ['dashboard', 'daily-checklist', 'activity', 'wifi', 'wifi-form'],
     };
 
+    const DEFAULT_REMARKS_CHECKBOX_PRESET = [
+      'Lost Rate DNS google <5%',
+      'Lost Rate VHP Server <5%',
+      'Latency DNS Google 8.8.8.8 <30ms',
+      'Latency DNS ISP <30ms',
+      'Latency VHP Server <30ms',
+      'SLA >98%',
+    ];
+
     function getLocalTodayIso() {
       const now = new Date();
       const y = now.getFullYear();
@@ -308,6 +317,8 @@
         category: 'Server & PBX',
         type: 'yes_no',
         hasRemarks: true,
+        remarksType: 'text',
+        remarksOptions: [],
         required: true,
         active: true,
       },
@@ -317,6 +328,8 @@
         category: 'Server & PBX',
         type: 'yes_no',
         hasRemarks: true,
+        remarksType: 'text',
+        remarksOptions: [],
         required: true,
         active: true,
       },
@@ -326,6 +339,19 @@
         category: 'PMS & POS System',
         type: 'yes_no',
         hasRemarks: true,
+        remarksType: 'text',
+        remarksOptions: [],
+        required: true,
+        active: true,
+      },
+      {
+        id: 'chk_q4',
+        question: 'Is internet connection & network latency normal?',
+        category: 'Network & WiFi',
+        type: 'yes_no',
+        hasRemarks: true,
+        remarksType: 'checkbox',
+        remarksOptions: [...DEFAULT_REMARKS_CHECKBOX_PRESET],
         required: true,
         active: true,
       },
@@ -453,7 +479,7 @@
     let selectedPermUserId = null;
 
     // State khusus menu Daily Checklist
-    let checklistSubTab = 'form'; // 'form' | 'report' | 'builder'
+    let checklistSubTab = 'form'; // 'form' | 'builder' | 'report'
     let checklistReportFilterDate = TODAY_ISO;
     let checklistReportFilterMode = 'all'; // 'all' | 'daily'
 
@@ -487,15 +513,23 @@
     }
 
     function normalizeChecklistQuestions(list) {
-      return list.map((q, idx) => ({
-        id: q.id || `chk_q_${idx + 1}`,
-        question: String(q.question || '').trim(),
-        category: String(q.category || 'IT Operations').trim(),
-        type: q.type || 'yes_no',
-        hasRemarks: q.hasRemarks !== false,
-        required: q.required !== false,
-        active: q.active !== false,
-      }));
+      return list.map((q, idx) => {
+        const remarksType = q.remarksType === 'checkbox' ? 'checkbox' : 'text';
+        const remarksOptions = Array.isArray(q.remarksOptions)
+          ? q.remarksOptions.map((o) => String(o).trim()).filter(Boolean)
+          : (remarksType === 'checkbox' ? [...DEFAULT_REMARKS_CHECKBOX_PRESET] : []);
+        return {
+          id: q.id || `chk_q_${idx + 1}`,
+          question: String(q.question || '').trim(),
+          category: String(q.category || 'IT Operations').trim(),
+          type: q.type || 'yes_no',
+          hasRemarks: q.hasRemarks !== false,
+          remarksType,
+          remarksOptions,
+          required: q.required !== false,
+          active: q.active !== false,
+        };
+      });
     }
 
     function normalizeStateShape(rawObj) {
@@ -559,8 +593,8 @@
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) {
-          const prevRaw = localStorage.getItem('it_ops_report_v14_aston_tanjungpinang')
-            || localStorage.getItem('it_ops_report_v13_aston_tanjungpinang');
+          const prevRaw = localStorage.getItem('it_ops_report_v15_aston_tanjungpinang')
+            || localStorage.getItem('it_ops_report_v14_aston_tanjungpinang');
           if (prevRaw) {
             const migrated = normalizeStateShape(JSON.parse(prevRaw));
             migrated.users = migrated.users.map((u) => {
@@ -1241,7 +1275,7 @@
     }
 
     // =========================================================================
-    // 5. MENU DAILY CHECKLIST (FORM MIRIP GOOGLE FORM + REMARKS PER ITEM + BUILDER)
+    // 5. MENU DAILY CHECKLIST (FORM MIRIP GOOGLE FORM + REMARKS TEXT/CHECKBOX + BUILDER)
     // =========================================================================
     function getQuestionOptions(qType) {
       if (qType === 'normal_abnormal') return ['Normal', 'Abnormal'];
@@ -1260,6 +1294,7 @@
       const activeQuestions = state.checklistQuestions.filter((q) => q.active !== false);
       const nowTime = new Date().toTimeString().slice(0, 5);
       const currentUserLabel = getCurrentUserLabel();
+      const presetLinesText = DEFAULT_REMARKS_CHECKBOX_PRESET.join('\n');
 
       const filteredEntries = state.dailyChecklistEntries.filter((entry) => {
         if (checklistReportFilterMode === 'daily' && checklistReportFilterDate) {
@@ -1274,7 +1309,7 @@
           <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
             <div>
               <h2 class="text-lg font-bold text-slate-900">IT Daily Checklist • Aston Tanjungpinang</h2>
-              <p class="text-xs text-slate-500">Pemeriksaan operasional harian IT lengkap dengan kolom Remarks di bawah setiap item pertanyaan.</p>
+              <p class="text-xs text-slate-500">Pemeriksaan operasional harian IT lengkap dengan kolom Remarks (teks maupun checklist kotak centang) di bawah setiap item.</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
               <span class="rounded-full bg-sky-50 text-sky-700 border border-sky-200 px-3 py-1 text-xs font-semibold">
@@ -1329,7 +1364,7 @@
         </section>
 
         ${checklistSubTab === 'form' ? `
-          <!-- TAB 1: FORM PENGISIAN DAILY CHECKLIST (GAYA GOOGLE FORM + REMARKS PER ITEM) -->
+          <!-- TAB 1: FORM PENGISIAN DAILY CHECKLIST (GAYA GOOGLE FORM + REMARKS TEXT / CHECKBOX) -->
           <form id="dailyChecklistSubmitForm" class="max-w-3xl mx-auto space-y-4">
             <!-- Kartu Header Form -->
             <div class="rounded-2xl bg-white border border-slate-200 border-t-8 border-t-sky-600 p-5 sm:p-6 shadow-xs">
@@ -1379,6 +1414,11 @@
             ${activeQuestions.length ? activeQuestions.map((q, idx) => {
               const options = getQuestionOptions(q.type);
               const includeRemarks = q.hasRemarks !== false;
+              const isCheckboxRemarks = q.remarksType === 'checkbox';
+              const checkboxList = Array.isArray(q.remarksOptions) && q.remarksOptions.length
+                ? q.remarksOptions
+                : DEFAULT_REMARKS_CHECKBOX_PRESET;
+
               return `
                 <div class="space-y-3">
                   <!-- Kartu Pertanyaan Utama -->
@@ -1422,19 +1462,33 @@
                     `}
                   </div>
 
-                  <!-- Kartu Remarks di bawah Pertanyaan -->
+                  <!-- Kartu Remarks di bawah Pertanyaan (Teks atau Checkboxes) -->
                   ${includeRemarks ? `
-                    <div class="rounded-2xl bg-white border border-slate-200 p-5 sm:p-6 space-y-2 shadow-xs">
-                      <label for="chk_rem_${escapeHtml(q.id)}" class="block text-sm font-medium text-slate-900">
-                        Remarks
-                      </label>
-                      <input
-                        id="chk_rem_${escapeHtml(q.id)}"
-                        type="text"
-                        name="chk_rem_${escapeHtml(q.id)}"
-                        placeholder="Your answer"
-                        class="w-full sm:w-2/3 border-b border-slate-300 bg-transparent px-1 py-1.5 text-sm text-slate-800 placeholder:text-slate-400 focus:border-b-2 focus:border-sky-600 focus:outline-none"
-                      />
+                    <div class="rounded-2xl bg-white border border-slate-200 p-5 sm:p-6 space-y-3 shadow-xs">
+                      <div class="block text-sm font-medium text-slate-900">Remarks</div>
+                      ${isCheckboxRemarks ? `
+                        <div class="space-y-2.5 pt-0.5">
+                          ${checkboxList.map((chkLabel) => `
+                            <label class="flex items-center gap-3 text-sm text-slate-800 cursor-pointer hover:bg-slate-50 rounded-lg px-2 py-1.5 -mx-2 transition">
+                              <input
+                                type="checkbox"
+                                name="chk_rem_cb_${escapeHtml(q.id)}"
+                                value="${escapeHtml(chkLabel)}"
+                                class="h-4 w-4 rounded border-slate-400 text-sky-600 focus:ring-sky-500"
+                              />
+                              <span>${escapeHtml(chkLabel)}</span>
+                            </label>
+                          `).join('')}
+                        </div>
+                      ` : `
+                        <input
+                          id="chk_rem_${escapeHtml(q.id)}"
+                          type="text"
+                          name="chk_rem_${escapeHtml(q.id)}"
+                          placeholder="Your answer"
+                          class="w-full sm:w-2/3 border-b border-slate-300 bg-transparent px-1 py-1.5 text-sm text-slate-800 placeholder:text-slate-400 focus:border-b-2 focus:border-sky-600 focus:outline-none"
+                        />
+                      `}
                     </div>
                   ` : ''}
                 </div>
@@ -1482,13 +1536,13 @@
             <section class="bg-white rounded-2xl border border-slate-200/90 p-5 space-y-4">
               <div>
                 <h3 class="text-base font-bold text-slate-900">Tambah Pertanyaan Checklist Baru</h3>
-                <p class="text-xs text-slate-500">Tambahkan item pengecekan satu per satu lengkap dengan opsi kotak <strong>Remarks</strong> di bawahnya.</p>
+                <p class="text-xs text-slate-500">Tambahkan item pengecekan satu per satu dengan Remarks <strong>Teks</strong> atau <strong>Checkboxes (Centang)</strong>.</p>
               </div>
 
               <form id="addSingleChecklistQForm" class="space-y-3">
                 <div>
                   <label for="newChkQuestion" class="block text-xs font-semibold text-slate-700 mb-1">Pertanyaan / Item Pengecekan <span class="text-rose-600">*</span></label>
-                  <input id="newChkQuestion" type="text" required placeholder="Contoh: Is interface TAX running?" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-sky-500 focus:outline-none" />
+                  <input id="newChkQuestion" type="text" required placeholder="Contoh: Is internet connection & latency normal?" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-sky-500 focus:outline-none" />
                 </div>
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1515,17 +1569,35 @@
                   </div>
                 </div>
 
-                <div class="flex flex-col gap-2 pt-1">
-                  <label class="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
+                <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-2.5">
+                  <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-800 cursor-pointer">
                     <input id="newChkHasRemarks" type="checkbox" checked class="rounded border-slate-300 text-sky-600 focus:ring-sky-500" />
-                    <span>Sertakan kolom <strong>Remarks</strong> di bawah pertanyaan ini</span>
+                    <span>Sertakan kolom Remarks di bawah pertanyaan ini</span>
                   </label>
 
-                  <label class="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
-                    <input id="newChkRequired" type="checkbox" checked class="rounded border-slate-300 text-sky-600 focus:ring-sky-500" />
-                    <span>Wajib diisi (Required *)</span>
-                  </label>
+                  <div id="singleRemarksConfigBox" class="space-y-2 pl-1">
+                    <div>
+                      <label for="newChkRemarksType" class="block text-[11px] font-semibold text-slate-600 mb-1">Tipe Kolom Remarks</label>
+                      <select id="newChkRemarksType" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs focus:border-sky-500 focus:outline-none">
+                        <option value="text">Isian Teks Singkat (Your answer)</option>
+                        <option value="checkbox">Checkboxes (Daftar Kotak Centang)</option>
+                      </select>
+                    </div>
+
+                    <div id="singleRemarksOptionsWrap" class="hidden space-y-1">
+                      <div class="flex items-center justify-between">
+                        <label for="newChkRemarksOptions" class="text-[11px] font-semibold text-slate-600">Opsi Checkbox Remarks (1 baris = 1 centang)</label>
+                        <button type="button" id="fillPresetSingleBtn" class="text-[11px] font-semibold text-sky-700 hover:underline">Isi Preset SLA / Latency</button>
+                      </div>
+                      <textarea id="newChkRemarksOptions" rows="4" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs focus:border-sky-500 focus:outline-none">${escapeHtml(presetLinesText)}</textarea>
+                    </div>
+                  </div>
                 </div>
+
+                <label class="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
+                  <input id="newChkRequired" type="checkbox" checked class="rounded border-slate-300 text-sky-600 focus:ring-sky-500" />
+                  <span>Wajib diisi (Required *)</span>
+                </label>
 
                 <button type="submit" class="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-sky-700 transition">
                   <i data-lucide="plus-circle" class="w-4 h-4"></i>
@@ -1538,7 +1610,7 @@
             <section class="bg-white rounded-2xl border border-slate-200/90 p-5 space-y-4">
               <div>
                 <h3 class="text-base font-bold text-slate-900">Tambah Banyak Pertanyaan Sekaligus (Bulk Add)</h3>
-                <p class="text-xs text-slate-500">Salin & tempel daftar pertanyaan Anda (<strong>1 baris = 1 pertanyaan</strong>). Otomatis dibuat dengan pilihan <strong>Yes / No</strong> & kolom <strong>Remarks</strong>.</p>
+                <p class="text-xs text-slate-500">Salin & tempel daftar pertanyaan (<strong>1 baris = 1 pertanyaan</strong>). Anda bisa memilih Remarks <strong>Teks</strong> atau <strong>Checkboxes (Centang)</strong> sekaligus.</p>
               </div>
 
               <form id="bulkAddChecklistQForm" class="space-y-3">
@@ -1561,20 +1633,40 @@
                   <label for="bulkChkLines" class="block text-xs font-semibold text-slate-700 mb-1">Daftar Pertanyaan (1 baris per pertanyaan)</label>
                   <textarea
                     id="bulkChkLines"
-                    rows="5"
+                    rows="4"
                     required
                     placeholder="Is interface PBX running?
 Is interface TAX running?
 Is Realta system running?
-Is CCTV recording active on all NVR?"
+Is internet connection & latency normal?"
                     class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-sky-500 focus:outline-none"
                   ></textarea>
                 </div>
 
-                <label class="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
-                  <input id="bulkChkHasRemarks" type="checkbox" checked class="rounded border-slate-300 text-sky-600 focus:ring-sky-500" />
-                  <span>Sertakan kolom <strong>Remarks</strong> pada setiap baris pertanyaan</span>
-                </label>
+                <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-2.5">
+                  <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-800 cursor-pointer">
+                    <input id="bulkChkHasRemarks" type="checkbox" checked class="rounded border-slate-300 text-sky-600 focus:ring-sky-500" />
+                    <span>Sertakan kolom Remarks pada setiap baris pertanyaan</span>
+                  </label>
+
+                  <div id="bulkRemarksConfigBox" class="space-y-2 pl-1">
+                    <div>
+                      <label for="bulkChkRemarksType" class="block text-[11px] font-semibold text-slate-600 mb-1">Tipe Kolom Remarks (Bulk)</label>
+                      <select id="bulkChkRemarksType" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs focus:border-sky-500 focus:outline-none">
+                        <option value="text">Isian Teks Singkat (Your answer)</option>
+                        <option value="checkbox">Checkboxes (Daftar Kotak Centang seperti SLA/Latency)</option>
+                      </select>
+                    </div>
+
+                    <div id="bulkRemarksOptionsWrap" class="hidden space-y-1">
+                      <div class="flex items-center justify-between">
+                        <label for="bulkChkRemarksOptions" class="text-[11px] font-semibold text-slate-600">Opsi Checkbox Remarks (1 baris = 1 kotak centang)</label>
+                        <button type="button" id="fillPresetBulkBtn" class="text-[11px] font-semibold text-sky-700 hover:underline">Isi Preset SLA / Latency</button>
+                      </div>
+                      <textarea id="bulkChkRemarksOptions" rows="5" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs focus:border-sky-500 focus:outline-none">${escapeHtml(presetLinesText)}</textarea>
+                    </div>
+                  </div>
+                </div>
 
                 <button type="submit" class="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-navy-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-navy-800 transition">
                   <i data-lucide="layers" class="w-4 h-4"></i>
@@ -1589,7 +1681,7 @@ Is CCTV recording active on all NVR?"
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h3 class="text-base font-bold text-slate-900">Daftar Pertanyaan Daily Checklist (${state.checklistQuestions.length} item)</h3>
-                <p class="text-xs text-slate-500">Klik tombol pada kolom <strong>Remarks</strong> untuk menyalakan/mematikan kotak Remarks per pertanyaan.</p>
+                <p class="text-xs text-slate-500">Klik tombol pada kolom <strong>Remarks</strong> untuk mengganti mode (Teks / Checkboxes / Tanpa Remarks).</p>
               </div>
               <button type="button" data-chk-subtab="form" class="inline-flex items-center gap-1.5 rounded-xl bg-sky-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-sky-700 transition">
                 <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i>
@@ -1605,60 +1697,71 @@ Is CCTV recording active on all NVR?"
                     <th class="px-3 py-2.5 text-left font-semibold">Pertanyaan</th>
                     <th class="px-3 py-2.5 text-left font-semibold">Kategori</th>
                     <th class="px-3 py-2.5 text-left font-semibold">Tipe Jawaban</th>
-                    <th class="px-3 py-2.5 text-center font-semibold">Remarks</th>
+                    <th class="px-3 py-2.5 text-center font-semibold">Mode Remarks</th>
                     <th class="px-3 py-2.5 text-center font-semibold">Status</th>
                     <th class="px-3 py-2.5 text-right font-semibold">Urutan & Aksi</th>
                   </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100 bg-white">
-                  ${state.checklistQuestions.length ? state.checklistQuestions.map((q, idx) => `
-                    <tr class="${q.active === false ? 'bg-slate-50/70 opacity-60' : 'hover:bg-slate-50/70'}">
-                      <td class="px-3 py-2.5 font-semibold text-slate-500">${idx + 1}</td>
-                      <td class="px-3 py-2.5 font-medium text-slate-900">
-                        ${escapeHtml(q.question)}
-                        ${q.required !== false ? '<span class="text-rose-600 font-bold">*</span>' : ''}
-                      </td>
-                      <td class="px-3 py-2.5 text-slate-600">${escapeHtml(q.category || '-')}</td>
-                      <td class="px-3 py-2.5 text-xs text-slate-600">${escapeHtml(getQuestionTypeLabel(q.type))}</td>
-                      <td class="px-3 py-2.5 text-center">
-                        <button
-                          type="button"
-                          data-toggle-chk-rem="${escapeHtml(q.id)}"
-                          class="rounded-full border px-2.5 py-0.5 text-xs font-semibold transition ${
-                            q.hasRemarks !== false
-                              ? 'bg-sky-50 text-sky-700 border-sky-200 hover:bg-sky-100'
-                              : 'bg-slate-100 text-slate-400 border-slate-200 hover:bg-slate-200'
-                          }"
-                        >
-                          ${q.hasRemarks !== false ? 'Ya (Remarks)' : 'Tanpa Remarks'}
-                        </button>
-                      </td>
-                      <td class="px-3 py-2.5 text-center">
-                        <button
-                          type="button"
-                          data-toggle-chk-q="${escapeHtml(q.id)}"
-                          class="rounded-full border px-2.5 py-0.5 text-xs font-semibold transition ${
-                            q.active !== false
-                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
-                              : 'bg-slate-100 text-slate-500 border-slate-200 hover:bg-slate-200'
-                          }"
-                        >
-                          ${q.active !== false ? 'Aktif' : 'Nonaktif'}
-                        </button>
-                      </td>
-                      <td class="px-3 py-2.5 text-right whitespace-nowrap space-x-1">
-                        <button type="button" data-move-chk-q="${idx}" data-dir="-1" ${idx === 0 ? 'disabled' : ''} title="Geser ke atas" class="rounded-lg border border-slate-200 p-1 text-slate-600 hover:bg-slate-100 disabled:opacity-30">
-                          <i data-lucide="arrow-up" class="w-3.5 h-3.5"></i>
-                        </button>
-                        <button type="button" data-move-chk-q="${idx}" data-dir="1" ${idx === state.checklistQuestions.length - 1 ? 'disabled' : ''} title="Geser ke bawah" class="rounded-lg border border-slate-200 p-1 text-slate-600 hover:bg-slate-100 disabled:opacity-30">
-                          <i data-lucide="arrow-down" class="w-3.5 h-3.5"></i>
-                        </button>
-                        <button type="button" data-delete-chk-q="${escapeHtml(q.id)}" title="Hapus pertanyaan" class="rounded-lg border border-rose-200 bg-rose-50 p-1 text-rose-700 hover:bg-rose-100">
-                          <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-                        </button>
-                      </td>
-                    </tr>
-                  `).join('') : `
+                  ${state.checklistQuestions.length ? state.checklistQuestions.map((q, idx) => {
+                    let remBadge = 'Tanpa Remarks';
+                    let remCls = 'bg-slate-100 text-slate-400 border-slate-200 hover:bg-slate-200';
+                    if (q.hasRemarks !== false) {
+                      if (q.remarksType === 'checkbox') {
+                        remBadge = `Checkboxes (${(q.remarksOptions || []).length})`;
+                        remCls = 'bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100';
+                      } else {
+                        remBadge = 'Teks (Your answer)';
+                        remCls = 'bg-sky-50 text-sky-700 border-sky-200 hover:bg-sky-100';
+                      }
+                    }
+
+                    return `
+                      <tr class="${q.active === false ? 'bg-slate-50/70 opacity-60' : 'hover:bg-slate-50/70'}">
+                        <td class="px-3 py-2.5 font-semibold text-slate-500">${idx + 1}</td>
+                        <td class="px-3 py-2.5 font-medium text-slate-900">
+                          ${escapeHtml(q.question)}
+                          ${q.required !== false ? '<span class="text-rose-600 font-bold">*</span>' : ''}
+                        </td>
+                        <td class="px-3 py-2.5 text-slate-600">${escapeHtml(q.category || '-')}</td>
+                        <td class="px-3 py-2.5 text-xs text-slate-600">${escapeHtml(getQuestionTypeLabel(q.type))}</td>
+                        <td class="px-3 py-2.5 text-center">
+                          <button
+                            type="button"
+                            data-cycle-chk-rem="${escapeHtml(q.id)}"
+                            title="Klik untuk beralih: Teks -> Checkboxes -> Tanpa Remarks"
+                            class="rounded-full border px-2.5 py-0.5 text-xs font-semibold transition ${remCls}"
+                          >
+                            ${escapeHtml(remBadge)}
+                          </button>
+                        </td>
+                        <td class="px-3 py-2.5 text-center">
+                          <button
+                            type="button"
+                            data-toggle-chk-q="${escapeHtml(q.id)}"
+                            class="rounded-full border px-2.5 py-0.5 text-xs font-semibold transition ${
+                              q.active !== false
+                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
+                                : 'bg-slate-100 text-slate-500 border-slate-200 hover:bg-slate-200'
+                            }"
+                          >
+                            ${q.active !== false ? 'Aktif' : 'Nonaktif'}
+                          </button>
+                        </td>
+                        <td class="px-3 py-2.5 text-right whitespace-nowrap space-x-1">
+                          <button type="button" data-move-chk-q="${idx}" data-dir="-1" ${idx === 0 ? 'disabled' : ''} title="Geser ke atas" class="rounded-lg border border-slate-200 p-1 text-slate-600 hover:bg-slate-100 disabled:opacity-30">
+                            <i data-lucide="arrow-up" class="w-3.5 h-3.5"></i>
+                          </button>
+                          <button type="button" data-move-chk-q="${idx}" data-dir="1" ${idx === state.checklistQuestions.length - 1 ? 'disabled' : ''} title="Geser ke bawah" class="rounded-lg border border-slate-200 p-1 text-slate-600 hover:bg-slate-100 disabled:opacity-30">
+                            <i data-lucide="arrow-down" class="w-3.5 h-3.5"></i>
+                          </button>
+                          <button type="button" data-delete-chk-q="${escapeHtml(q.id)}" title="Hapus pertanyaan" class="rounded-lg border border-rose-200 bg-rose-50 p-1 text-rose-700 hover:bg-rose-100">
+                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                          </button>
+                        </td>
+                      </tr>
+                    `;
+                  }).join('') : `
                     <tr><td colspan="7" class="px-4 py-6 text-center text-slate-500">Belum ada pertanyaan tersimpan.</td></tr>
                   `}
                 </tbody>
@@ -1763,6 +1866,39 @@ Is CCTV recording active on all NVR?"
         });
       });
 
+      // Toggle UI tipe Remarks pada Builder Single & Bulk
+      const newChkHasRemarks = document.getElementById('newChkHasRemarks');
+      const singleRemarksConfigBox = document.getElementById('singleRemarksConfigBox');
+      const newChkRemarksType = document.getElementById('newChkRemarksType');
+      const singleRemarksOptionsWrap = document.getElementById('singleRemarksOptionsWrap');
+
+      newChkHasRemarks?.addEventListener('change', () => {
+        singleRemarksConfigBox?.classList.toggle('hidden', !newChkHasRemarks.checked);
+      });
+      newChkRemarksType?.addEventListener('change', () => {
+        singleRemarksOptionsWrap?.classList.toggle('hidden', newChkRemarksType.value !== 'checkbox');
+      });
+      document.getElementById('fillPresetSingleBtn')?.addEventListener('click', () => {
+        const ta = document.getElementById('newChkRemarksOptions');
+        if (ta) ta.value = DEFAULT_REMARKS_CHECKBOX_PRESET.join('\n');
+      });
+
+      const bulkChkHasRemarks = document.getElementById('bulkChkHasRemarks');
+      const bulkRemarksConfigBox = document.getElementById('bulkRemarksConfigBox');
+      const bulkChkRemarksType = document.getElementById('bulkChkRemarksType');
+      const bulkRemarksOptionsWrap = document.getElementById('bulkRemarksOptionsWrap');
+
+      bulkChkHasRemarks?.addEventListener('change', () => {
+        bulkRemarksConfigBox?.classList.toggle('hidden', !bulkChkHasRemarks.checked);
+      });
+      bulkChkRemarksType?.addEventListener('change', () => {
+        bulkRemarksOptionsWrap?.classList.toggle('hidden', bulkChkRemarksType.value !== 'checkbox');
+      });
+      document.getElementById('fillPresetBulkBtn')?.addEventListener('click', () => {
+        const ta = document.getElementById('bulkChkRemarksOptions');
+        if (ta) ta.value = DEFAULT_REMARKS_CHECKBOX_PRESET.join('\n');
+      });
+
       // Submit Form Pengisian Daily Checklist
       const submitForm = document.getElementById('dailyChecklistSubmitForm');
       submitForm?.addEventListener('submit', async (e) => {
@@ -1795,8 +1931,17 @@ Is CCTV recording active on all NVR?"
             val = checked ? checked.value : '';
           }
 
-          const remInput = submitForm.querySelector(`[name="chk_rem_${q.id}"]`);
-          const remarksVal = remInput ? remInput.value.trim() : '';
+          let remarksVal = '';
+          if (q.hasRemarks !== false) {
+            if (q.remarksType === 'checkbox') {
+              const checkedBoxes = Array.from(submitForm.querySelectorAll(`[name="chk_rem_cb_${q.id}"]:checked`))
+                .map((cb) => cb.value);
+              remarksVal = checkedBoxes.join(', ');
+            } else {
+              const remInput = submitForm.querySelector(`[name="chk_rem_${q.id}"]`);
+              remarksVal = remInput ? remInput.value.trim() : '';
+            }
+          }
 
           if (q.required !== false && !val) {
             showToast(`Pertanyaan "${q.question}" wajib diisi.`, 'error');
@@ -1859,9 +2004,18 @@ Is CCTV recording active on all NVR?"
         const category = document.getElementById('newChkCategory').value.trim() || 'IT Operations';
         const type = document.getElementById('newChkType').value || 'yes_no';
         const hasRemarks = document.getElementById('newChkHasRemarks').checked;
+        const remarksType = document.getElementById('newChkRemarksType')?.value || 'text';
+        const rawOptLines = document.getElementById('newChkRemarksOptions')?.value || '';
+        const remarksOptions = remarksType === 'checkbox'
+          ? rawOptLines.split(/\r?\n/).map((s) => s.trim()).filter(Boolean)
+          : [];
         const required = document.getElementById('newChkRequired').checked;
 
         if (!question) return;
+        if (hasRemarks && remarksType === 'checkbox' && remarksOptions.length === 0) {
+          showToast('Isi minimal 1 baris opsi checkbox untuk Remarks.', 'error');
+          return;
+        }
 
         state.checklistQuestions.push({
           id: 'chk_q_' + Date.now(),
@@ -1869,13 +2023,15 @@ Is CCTV recording active on all NVR?"
           category,
           type,
           hasRemarks,
+          remarksType,
+          remarksOptions,
           required,
           active: true,
         });
 
         saveState();
         renderAll();
-        showToast(`Pertanyaan "${question}"${hasRemarks ? ' + Remarks' : ''} berhasil ditambahkan!`);
+        showToast(`Pertanyaan "${question}" berhasil ditambahkan!`);
       });
 
       // Tambah Banyak Pertanyaan Sekaligus (Bulk Add)
@@ -1885,6 +2041,11 @@ Is CCTV recording active on all NVR?"
         const category = document.getElementById('bulkChkCategory').value.trim() || 'IT Operations';
         const type = document.getElementById('bulkChkType').value || 'yes_no';
         const hasRemarks = document.getElementById('bulkChkHasRemarks').checked;
+        const remarksType = document.getElementById('bulkChkRemarksType')?.value || 'text';
+        const rawOptLines = document.getElementById('bulkChkRemarksOptions')?.value || '';
+        const remarksOptions = remarksType === 'checkbox'
+          ? rawOptLines.split(/\r?\n/).map((s) => s.trim()).filter(Boolean)
+          : [];
         const rawLines = document.getElementById('bulkChkLines').value;
 
         const lines = rawLines
@@ -1896,6 +2057,10 @@ Is CCTV recording active on all NVR?"
           showToast('Masukkan minimal 1 baris pertanyaan.', 'error');
           return;
         }
+        if (hasRemarks && remarksType === 'checkbox' && remarksOptions.length === 0) {
+          showToast('Isi minimal 1 baris opsi checkbox untuk Remarks.', 'error');
+          return;
+        }
 
         const baseTime = Date.now();
         lines.forEach((line, idx) => {
@@ -1905,6 +2070,8 @@ Is CCTV recording active on all NVR?"
             category,
             type,
             hasRemarks,
+            remarksType,
+            remarksOptions: [...remarksOptions],
             required: true,
             active: true,
           });
@@ -1912,16 +2079,28 @@ Is CCTV recording active on all NVR?"
 
         saveState();
         renderAll();
-        showToast(`${lines.length} pertanyaan${hasRemarks ? ' beserta Remarks' : ''} berhasil ditambahkan!`);
+        showToast(`${lines.length} pertanyaan (${remarksType === 'checkbox' ? 'Remarks Checkboxes' : 'Remarks Teks'}) berhasil ditambahkan!`);
       });
 
-      // Toggle Remarks per Pertanyaan
-      document.querySelectorAll('[data-toggle-chk-rem]').forEach((btn) => {
+      // Siklus Mode Remarks: Teks -> Checkboxes -> Tanpa Remarks
+      document.querySelectorAll('[data-cycle-chk-rem]').forEach((btn) => {
         btn.addEventListener('click', () => {
-          const qId = btn.getAttribute('data-toggle-chk-rem');
+          const qId = btn.getAttribute('data-cycle-chk-rem');
           const item = state.checklistQuestions.find((q) => String(q.id) === String(qId));
           if (!item) return;
-          item.hasRemarks = item.hasRemarks === false ? true : false;
+
+          if (item.hasRemarks !== false && item.remarksType !== 'checkbox') {
+            item.remarksType = 'checkbox';
+            if (!Array.isArray(item.remarksOptions) || item.remarksOptions.length === 0) {
+              item.remarksOptions = [...DEFAULT_REMARKS_CHECKBOX_PRESET];
+            }
+          } else if (item.hasRemarks !== false && item.remarksType === 'checkbox') {
+            item.hasRemarks = false;
+          } else {
+            item.hasRemarks = true;
+            item.remarksType = 'text';
+          }
+
           saveState();
           renderAll();
         });
