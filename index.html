@@ -89,6 +89,22 @@
     </div>
   </div>
 
+  <!-- Modal Detail Jawaban Daily Checklist -->
+  <div id="checklistDetailModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/70 p-4 no-print">
+    <div class="w-full max-w-2xl rounded-2xl bg-white p-5 shadow-2xl border border-slate-200 space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div>
+          <h3 id="checklistDetailTitle" class="text-base font-bold text-slate-900">Detail Daily Checklist</h3>
+          <p id="checklistDetailMeta" class="text-xs text-slate-500">-</p>
+        </div>
+        <button id="closeChecklistDetailBtn" type="button" class="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div id="checklistDetailBody" class="max-h-[65vh] overflow-y-auto space-y-2 pr-1"></div>
+    </div>
+  </div>
+
   <!-- Modal Preview Gambar AP Status Page -->
   <div id="imagePreviewModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/75 p-4 no-print">
     <div class="w-full max-w-2xl rounded-2xl bg-white p-4 shadow-2xl border border-slate-200 space-y-3">
@@ -231,7 +247,7 @@
     // 1. KONFIGURASI GOOGLE SHEETS, SLA WIFI (TANPA SNR), HAK AKSES & DATA AWAL
     // =========================================================================
     const SHEETS_API_URL = 'https://script.google.com/macros/s/AKfycbzbWzdnb8txeFvj7RkAcayuTFJ1sBkviFmpIc7GAiyoLWpJMOzMXrH-dJPhuMGmekErUg/exec';
-    const STORAGE_KEY = 'it_ops_report_v13_aston_tanjungpinang';
+    const STORAGE_KEY = 'it_ops_report_v14_aston_tanjungpinang';
 
     const WIFI_SLA_CONFIG = {
       'Public Area': {
@@ -257,6 +273,7 @@
     const NAV_ITEMS = [
       { id: 'dashboard', label: 'Dashboard', icon: 'layout-grid' },
       { id: 'daily', label: 'Daily', icon: 'server' },
+      { id: 'daily-checklist', label: 'Daily Checklist', icon: 'check-square' },
       { id: 'activity', label: 'Activity', icon: 'terminal' },
       { id: 'wifi', label: 'WiFi Report', icon: 'wifi' },
       { id: 'wifi-form', label: 'WiFi Form', icon: 'clipboard-plus' },
@@ -270,11 +287,30 @@
 
     const DEFAULT_ROLE_PERMISSIONS = {
       Admin: [...ALL_MENU_IDS],
-      Staff: ['dashboard', 'daily', 'activity', 'wifi', 'wifi-form', 'maintenance', 'inventory', 'serah-terima'],
-      'IT Trainee': ['dashboard', 'activity', 'wifi', 'wifi-form'],
+      Staff: ['dashboard', 'daily', 'daily-checklist', 'activity', 'wifi', 'wifi-form', 'maintenance', 'inventory', 'serah-terima'],
+      'IT Trainee': ['dashboard', 'daily-checklist', 'activity', 'wifi', 'wifi-form'],
     };
 
-    const TODAY_ISO = '2026-12-03';
+    function getLocalTodayIso() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const d = String(now.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    const TODAY_ISO = getLocalTodayIso();
+
+    const DEFAULT_CHECKLIST_QUESTIONS = [
+      {
+        id: 'chk_q1',
+        question: 'Is interface PBX running?',
+        category: 'Server & PBX',
+        type: 'yes_no',
+        required: true,
+        active: true,
+      },
+    ];
 
     function cloneData(obj) {
       return JSON.parse(JSON.stringify(obj));
@@ -291,7 +327,7 @@
     }
 
     const DEFAULT_STATE = {
-      activeTab: 'wifi',
+      activeTab: 'daily-checklist',
       sidebarCollapsed: false,
       isLoggedIn: true,
       activeUserId: 1001,
@@ -325,6 +361,8 @@
         { id: 13, dateLabel: '26/11', isoDate: '2026-11-26', uniqueClients: 1666, dataTransferredTb: 1.72, notes: 'Puncak unique client periode ini', createdBy: 'Ian Avilino' },
         { id: 14, dateLabel: '27/11', isoDate: '2026-11-27', uniqueClients: 1528, dataTransferredTb: 1.37, notes: 'Input laporan harian', createdBy: 'Ian Avilino' },
       ],
+      checklistQuestions: cloneData(DEFAULT_CHECKLIST_QUESTIONS),
+      dailyChecklistEntries: [],
       wifiInspections: [
         {
           id: 901,
@@ -387,13 +425,18 @@
     let wifiReportCategory = 'sla';
     let wifiReportMode = 'daily';
     let wifiFilterDate = TODAY_ISO;
-    let wifiFilterMonth = '2026-12';
-    let wifiFilterFromDate = '2026-12-01';
-    let wifiFilterToDate = '2026-12-31';
+    let wifiFilterMonth = TODAY_ISO.slice(0, 7);
+    let wifiFilterFromDate = `${TODAY_ISO.slice(0, 7)}-01`;
+    let wifiFilterToDate = `${TODAY_ISO.slice(0, 7)}-31`;
     let wifiFilterAreaType = 'ALL';
     let pendingWifiImageData = '';
     let isSubmittingWifi = false;
     let selectedPermUserId = null;
+
+    // State khusus menu Daily Checklist
+    let checklistSubTab = 'form'; // 'form' | 'report' | 'builder'
+    let checklistReportFilterDate = TODAY_ISO;
+    let checklistReportFilterMode = 'all'; // 'all' | 'daily'
 
     function getMonthBounds(monthYm) {
       const match = String(monthYm || '').match(/^(\d{4})-(\d{2})$/);
@@ -409,7 +452,7 @@
     }
 
     function setMonthlyRangeFromMonth(monthYm) {
-      wifiFilterMonth = monthYm || '2026-12';
+      wifiFilterMonth = monthYm || TODAY_ISO.slice(0, 7);
       const bounds = getMonthBounds(wifiFilterMonth);
       wifiFilterFromDate = bounds.start;
       wifiFilterToDate = bounds.end;
@@ -467,6 +510,10 @@
         activeUserId: validActiveUser,
         isLoggedIn,
         dailyLogs: Array.isArray(rawObj?.dailyLogs) ? rawObj.dailyLogs : cloneData(DEFAULT_STATE.dailyLogs),
+        checklistQuestions: Array.isArray(rawObj?.checklistQuestions) && rawObj.checklistQuestions.length > 0
+          ? rawObj.checklistQuestions
+          : cloneData(DEFAULT_CHECKLIST_QUESTIONS),
+        dailyChecklistEntries: Array.isArray(rawObj?.dailyChecklistEntries) ? rawObj.dailyChecklistEntries : [],
         wifiInspections: Array.isArray(rawObj?.wifiInspections) ? rawObj.wifiInspections : cloneData(DEFAULT_STATE.wifiInspections),
         activities: Array.isArray(rawObj?.activities) ? rawObj.activities : cloneData(DEFAULT_STATE.activities),
         maintenances: Array.isArray(rawObj?.maintenances) ? rawObj.maintenances : cloneData(DEFAULT_STATE.maintenances),
@@ -478,7 +525,22 @@
     function loadState() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return cloneData(DEFAULT_STATE);
+        if (!raw) {
+          // Coba migrasi dari penyimpanan versi sebelumnya (v13) bila ada
+          const prevRaw = localStorage.getItem('it_ops_report_v13_aston_tanjungpinang');
+          if (prevRaw) {
+            const migrated = normalizeStateShape(JSON.parse(prevRaw));
+            migrated.users = migrated.users.map((u) => {
+              const menus = new Set(u.allowedMenus || []);
+              if (u.role === 'Admin' || u.role === 'Staff' || u.role === 'IT Trainee') {
+                menus.add('daily-checklist');
+              }
+              return { ...u, allowedMenus: Array.from(menus) };
+            });
+            return migrated;
+          }
+          return cloneData(DEFAULT_STATE);
+        }
         return normalizeStateShape(JSON.parse(raw));
       } catch (err) {
         console.error('Gagal membaca localStorage:', err);
@@ -653,9 +715,6 @@
       return `${y}-${m}-${day}`;
     }
 
-    // Perbaikan parsing tanggal:
-    // 1. Jika string ISO dengan waktu UTC (2026-12-02T17:00:00.000Z), konversi ke waktu lokal browser (WIB -> 2026-12-03).
-    // 2. Jika format garis miring DD/MM/YYYY (misal 03/12/2026 = 3 Desember 2026), baca DD sebagai hari dan MM sebagai bulan.
     function normalizeDateToIso(val) {
       if (!val) return TODAY_ISO;
       if (val instanceof Date && !Number.isNaN(val.getTime())) {
@@ -663,7 +722,6 @@
       }
       const str = String(val).trim();
 
-      // ISO Timestamp dengan waktu (misal: 2026-12-02T17:00:00.000Z dari Google Sheets Date)
       if (/^\d{4}-\d{2}-\d{2}T/.test(str)) {
         const dt = new Date(str);
         if (!Number.isNaN(dt.getTime())) {
@@ -671,13 +729,11 @@
         }
       }
 
-      // Format murni YYYY-MM-DD
       const isoMatch = str.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
       if (isoMatch) {
         return `${isoMatch[1]}-${isoMatch[2].padStart(2, '0')}-${isoMatch[3].padStart(2, '0')}`;
       }
 
-      // Format slash atau strip (DD/MM/YYYY atau YYYY/MM/DD)
       const slashParts = str.split(/[/-]/);
       if (slashParts.length === 3) {
         const p0 = Number(slashParts[0]);
@@ -687,8 +743,6 @@
           if (String(slashParts[0]).length === 4) {
             return `${p0}-${String(p1).padStart(2, '0')}-${String(p2).padStart(2, '0')}`;
           }
-          // Format Indonesia DD/MM/YYYY (contoh: 03/12/2026 -> 3 Des 2026).
-          // Jika p1 > 12 (format US MM/DD/YYYY seperti 12/25/2026), otomatis tukar.
           const day = p1 > 12 ? p1 : p0;
           const month = p1 > 12 ? p0 : p1;
           return `${p2}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
@@ -780,6 +834,21 @@
           }
         }
 
+        if (Array.isArray(data.dailyChecklists) && data.dailyChecklists.length > 0) {
+          state.dailyChecklistEntries = data.dailyChecklists.map((c, idx) => ({
+            id: Number(c.id) || (7000 + idx),
+            date: normalizeDateToIso(c.date),
+            time: normalizeTimeToHhMm(c.time),
+            pic: String(c.pic || '-'),
+            notes: String(c.notes || ''),
+            answers: Array.isArray(c.answers) ? c.answers : (typeof c.answersJson === 'string' ? JSON.parse(c.answersJson || '[]') : []),
+            yesCount: Number(c.yesCount) || 0,
+            noCount: Number(c.noCount) || 0,
+            totalItems: Number(c.totalItems) || 0,
+            synced: true,
+          }));
+        }
+
         if (Array.isArray(data.users) && data.users.length > 0) {
           const syncedUsers = data.users.map((u, idx) => {
             const cleanUsername = String(u.username || '').trim().toLowerCase();
@@ -853,7 +922,6 @@
       } catch (err) {
         console.error('POST Sheets gagal:', err);
         setSyncDot('error');
-        showToast(`Gagal kirim ke Sheets: ${err.message || err}`, 'error');
         return { ok: false, error: String(err) };
       }
     }
@@ -966,6 +1034,45 @@
       titleEl.textContent = title || 'AP Status Page';
       imgEl.src = bestSrc;
       linkEl.href = bestHref;
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      safeCreateIcons();
+    }
+
+    function openChecklistDetailModal(entry) {
+      const modal = document.getElementById('checklistDetailModal');
+      const titleEl = document.getElementById('checklistDetailTitle');
+      const metaEl = document.getElementById('checklistDetailMeta');
+      const bodyEl = document.getElementById('checklistDetailBody');
+      if (!modal || !bodyEl) return;
+
+      titleEl.textContent = `Daily Checklist • ${normalizeDateToIso(entry.date)} (${normalizeTimeToHhMm(entry.time)})`;
+      metaEl.textContent = `Petugas: ${entry.pic || '-'} • Total Item: ${entry.answers?.length || 0} • Catatan: ${entry.notes || '-'}`;
+
+      const answers = Array.isArray(entry.answers) ? entry.answers : [];
+      bodyEl.innerHTML = answers.length ? answers.map((ans, idx) => {
+        const valLower = String(ans.answer || '').toLowerCase();
+        const isNegative = valLower === 'no' || valLower === 'abnormal';
+        const isPositive = valLower === 'yes' || valLower === 'normal';
+        const badgeCls = isNegative
+          ? 'bg-rose-50 text-rose-700 border-rose-200'
+          : isPositive
+            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+            : 'bg-slate-100 text-slate-700 border-slate-200';
+
+        return `
+          <div class="flex items-start justify-between gap-3 rounded-xl border border-slate-200 p-3 text-xs sm:text-sm">
+            <div>
+              <span class="text-[11px] font-semibold text-sky-700 uppercase">${escapeHtml(ans.category || 'Umum')}</span>
+              <div class="font-medium text-slate-900">${idx + 1}. ${escapeHtml(ans.question)}</div>
+            </div>
+            <span class="shrink-0 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${badgeCls}">
+              ${escapeHtml(ans.answer || '-')}
+            </span>
+          </div>
+        `;
+      }).join('') : '<p class="text-sm text-slate-500">Tidak ada rincian jawaban.</p>';
+
       modal.classList.remove('hidden');
       modal.classList.add('flex');
       safeCreateIcons();
@@ -1092,7 +1199,730 @@
     }
 
     // =========================================================================
-    // 5. MENU DAILY (GRAFIK 14 ISIAN TERAKHIR)
+    // 5. MENU DAILY CHECKLIST (FORM MIRIP GOOGLE FORM + KELOLA PERTANYAAN + REKAP)
+    // =========================================================================
+    function getQuestionOptions(qType) {
+      if (qType === 'normal_abnormal') return ['Normal', 'Abnormal'];
+      if (qType === 'yes_no_na') return ['Yes', 'No', 'N/A'];
+      return ['Yes', 'No'];
+    }
+
+    function getQuestionTypeLabel(qType) {
+      if (qType === 'normal_abnormal') return 'Pilihan: Normal / Abnormal';
+      if (qType === 'yes_no_na') return 'Pilihan: Yes / No / N/A';
+      if (qType === 'text') return 'Isian Teks Singkat';
+      return 'Pilihan: Yes / No';
+    }
+
+    function renderDailyChecklistView() {
+      const activeQuestions = state.checklistQuestions.filter((q) => q.active !== false);
+      const nowTime = new Date().toTimeString().slice(0, 5);
+      const currentUserLabel = getCurrentUserLabel();
+
+      const filteredEntries = state.dailyChecklistEntries.filter((entry) => {
+        if (checklistReportFilterMode === 'daily' && checklistReportFilterDate) {
+          return normalizeDateToIso(entry.date) === checklistReportFilterDate;
+        }
+        return true;
+      });
+
+      return `
+        <!-- Header & Navigasi Sub-Tab Daily Checklist -->
+        <section class="bg-white rounded-2xl border border-slate-200/90 p-5 space-y-4 print-shadow-none">
+          <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+            <div>
+              <h2 class="text-lg font-bold text-slate-900">IT Daily Checklist • Aston Tanjungpinang</h2>
+              <p class="text-xs text-slate-500">Pemeriksaan operasional harian IT. Anda dapat menambah atau mengatur item pertanyaan checklist sendiri kapan saja.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="rounded-full bg-sky-50 text-sky-700 border border-sky-200 px-3 py-1 text-xs font-semibold">
+                ${activeQuestions.length} Pertanyaan Aktif
+              </span>
+              <span class="rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 px-3 py-1 text-xs font-semibold">
+                ${state.dailyChecklistEntries.length} Laporan Tersimpan
+              </span>
+            </div>
+          </div>
+
+          <div class="no-print flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              data-chk-subtab="form"
+              class="inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold border transition ${
+                checklistSubTab === 'form'
+                  ? 'bg-sky-600 text-white border-sky-600'
+                  : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+              }"
+            >
+              <i data-lucide="clipboard-check" class="w-4 h-4"></i>
+              <span>Isi Daily Checklist</span>
+            </button>
+
+            <button
+              type="button"
+              data-chk-subtab="builder"
+              class="inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold border transition ${
+                checklistSubTab === 'builder'
+                  ? 'bg-navy-900 text-white border-navy-900'
+                  : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+              }"
+            >
+              <i data-lucide="list-plus" class="w-4 h-4"></i>
+              <span>Kelola / Tambah Pertanyaan (${state.checklistQuestions.length})</span>
+            </button>
+
+            <button
+              type="button"
+              data-chk-subtab="report"
+              class="inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold border transition ${
+                checklistSubTab === 'report'
+                  ? 'bg-sky-600 text-white border-sky-600'
+                  : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+              }"
+            >
+              <i data-lucide="file-text" class="w-4 h-4"></i>
+              <span>Riwayat & Rekap (${state.dailyChecklistEntries.length})</span>
+            </button>
+          </div>
+        </section>
+
+        ${checklistSubTab === 'form' ? `
+          <!-- TAB 1: FORM PENGISIAN DAILY CHECKLIST (GAYA GOOGLE FORM) -->
+          <form id="dailyChecklistSubmitForm" class="max-w-3xl mx-auto space-y-4">
+            <!-- Kartu Header Form -->
+            <div class="rounded-2xl bg-white border border-slate-200 border-t-8 border-t-sky-600 p-5 sm:p-6 shadow-xs">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 class="text-xl font-bold text-slate-900">Daily Checklist Form</h3>
+                  <p class="mt-1 text-xs text-slate-500">Petugas: <strong class="text-slate-700">${escapeHtml(currentUserLabel)}</strong> • Tanda <span class="text-rose-600 font-bold">*</span> wajib diisi.</p>
+                </div>
+                <button type="button" data-chk-subtab="builder" class="inline-flex items-center gap-1.5 rounded-xl border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-700 hover:bg-sky-100 transition">
+                  <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                  <span>Tambah / Edit Pertanyaan</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Kartu Date -->
+            <div class="rounded-2xl bg-white border border-slate-200 p-5 sm:p-6 space-y-2 shadow-xs">
+              <label for="chkDate" class="block text-sm font-semibold text-slate-900">
+                Date <span class="text-rose-600">*</span>
+              </label>
+              <span class="block text-xs text-slate-400">Date</span>
+              <input
+                id="chkDate"
+                type="date"
+                required
+                value="${escapeHtml(TODAY_ISO)}"
+                class="w-full sm:w-64 border-b-2 border-slate-300 bg-slate-50/50 px-3 py-2 text-sm text-slate-800 rounded-t-lg focus:border-sky-600 focus:bg-white focus:outline-none"
+              />
+            </div>
+
+            <!-- Kartu Time -->
+            <div class="rounded-2xl bg-white border border-slate-200 p-5 sm:p-6 space-y-2 shadow-xs">
+              <label for="chkTime" class="block text-sm font-semibold text-slate-900">
+                Time <span class="text-rose-600">*</span>
+              </label>
+              <span class="block text-xs text-slate-400">Time</span>
+              <input
+                id="chkTime"
+                type="time"
+                required
+                value="${escapeHtml(nowTime)}"
+                class="w-full sm:w-48 border-b-2 border-slate-300 bg-slate-50/50 px-3 py-2 text-sm text-slate-800 rounded-t-lg focus:border-sky-600 focus:bg-white focus:outline-none"
+              />
+            </div>
+
+            <!-- Kartu Daftar Pertanyaan Checklist Dinamis -->
+            ${activeQuestions.length ? activeQuestions.map((q, idx) => {
+              const options = getQuestionOptions(q.type);
+              return `
+                <div class="rounded-2xl bg-white border border-slate-200 p-5 sm:p-6 space-y-3 shadow-xs">
+                  <div class="flex flex-wrap items-start justify-between gap-2">
+                    <div class="text-sm sm:text-base font-medium text-slate-900">
+                      <span class="text-slate-400 font-semibold mr-1">${idx + 1}.</span>
+                      ${escapeHtml(q.question)}
+                      ${q.required !== false ? '<span class="text-rose-600 font-bold ml-0.5">*</span>' : ''}
+                    </div>
+                    ${q.category ? `
+                      <span class="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
+                        ${escapeHtml(q.category)}
+                      </span>
+                    ` : ''}
+                  </div>
+
+                  ${q.type === 'text' ? `
+                    <input
+                      type="text"
+                      name="chk_ans_${escapeHtml(q.id)}"
+                      ${q.required !== false ? 'required' : ''}
+                      placeholder="Jawaban Anda..."
+                      class="w-full border-b-2 border-slate-300 bg-slate-50/50 px-3 py-2 text-sm text-slate-800 rounded-t-lg focus:border-sky-600 focus:bg-white focus:outline-none"
+                    />
+                  ` : `
+                    <div class="space-y-2.5 pt-1">
+                      ${options.map((opt) => `
+                        <label class="flex items-center gap-3 text-sm text-slate-800 cursor-pointer hover:bg-slate-50 rounded-lg px-2 py-1.5 -mx-2 transition">
+                          <input
+                            type="radio"
+                            name="chk_ans_${escapeHtml(q.id)}"
+                            value="${escapeHtml(opt)}"
+                            ${q.required !== false ? 'required' : ''}
+                            class="h-4 w-4 text-sky-600 border-slate-300 focus:ring-sky-500"
+                          />
+                          <span>${escapeHtml(opt)}</span>
+                        </label>
+                      `).join('')}
+                    </div>
+                  `}
+                </div>
+              `;
+            }).join('') : `
+              <div class="rounded-2xl bg-white border border-dashed border-slate-300 p-8 text-center space-y-3">
+                <p class="text-sm text-slate-500">Belum ada pertanyaan checklist aktif.</p>
+                <button type="button" data-chk-subtab="builder" class="inline-flex items-center gap-1.5 rounded-xl bg-sky-600 px-4 py-2 text-xs font-semibold text-white hover:bg-sky-700">
+                  <i data-lucide="plus-circle" class="w-4 h-4"></i>
+                  <span>Tambah Pertanyaan Sekarang</span>
+                </button>
+              </div>
+            `}
+
+            <!-- Kartu Catatan Tambahan -->
+            <div class="rounded-2xl bg-white border border-slate-200 p-5 sm:p-6 space-y-2 shadow-xs">
+              <label for="chkNotes" class="block text-sm font-semibold text-slate-900">
+                Catatan / Keterangan Tambahan <span class="text-xs font-normal text-slate-400">(Opsional)</span>
+              </label>
+              <input
+                id="chkNotes"
+                type="text"
+                placeholder="Isi jika ada kendala atau tindakan perbaikan yang dilakukan..."
+                class="w-full border-b-2 border-slate-300 bg-slate-50/50 px-3 py-2 text-sm text-slate-800 rounded-t-lg focus:border-sky-600 focus:bg-white focus:outline-none"
+              />
+            </div>
+
+            <!-- Tombol Submit & Clear -->
+            <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+              <button type="submit" class="inline-flex items-center gap-2 rounded-xl bg-sky-600 px-6 py-2.5 text-sm font-semibold text-white hover:bg-sky-700 shadow-xs transition">
+                <i data-lucide="send" class="w-4 h-4"></i>
+                <span>Submit Daily Checklist</span>
+              </button>
+              <button id="chkClearBtn" type="button" class="text-xs sm:text-sm font-semibold text-sky-700 hover:underline px-2 py-1">
+                Clear form
+              </button>
+            </div>
+          </form>
+        ` : ''}
+
+        ${checklistSubTab === 'builder' ? `
+          <!-- TAB 2: KELOLA & TAMBAH PERTANYAAN CHECKLIST SENDIRI -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <!-- Form Tambah 1 Pertanyaan -->
+            <section class="bg-white rounded-2xl border border-slate-200/90 p-5 space-y-4">
+              <div>
+                <h3 class="text-base font-bold text-slate-900">Tambah Pertanyaan Checklist Baru</h3>
+                <p class="text-xs text-slate-500">Tambahkan item pengecekan satu per satu sesuai standar checklist IT hotel Anda.</p>
+              </div>
+
+              <form id="addSingleChecklistQForm" class="space-y-3">
+                <div>
+                  <label for="newChkQuestion" class="block text-xs font-semibold text-slate-700 mb-1">Pertanyaan / Item Pengecekan <span class="text-rose-600">*</span></label>
+                  <input id="newChkQuestion" type="text" required placeholder="Contoh: Is interface PBX running?" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-sky-500 focus:outline-none" />
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label for="newChkCategory" class="block text-xs font-semibold text-slate-700 mb-1">Kategori / Sistem</label>
+                    <input id="newChkCategory" type="text" list="chkCategorySuggestions" value="Server & PBX" placeholder="Contoh: Network / PMS" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-sky-500 focus:outline-none" />
+                    <datalist id="chkCategorySuggestions">
+                      <option value="Server & PBX"></option>
+                      <option value="Network & WiFi"></option>
+                      <option value="PMS & POS System"></option>
+                      <option value="CCTV & Security"></option>
+                      <option value="Backup & UPS"></option>
+                    </datalist>
+                  </div>
+
+                  <div>
+                    <label for="newChkType" class="block text-xs font-semibold text-slate-700 mb-1">Tipe Pilihan Jawaban</label>
+                    <select id="newChkType" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:border-sky-500 focus:outline-none">
+                      <option value="yes_no">Radio: Yes / No</option>
+                      <option value="normal_abnormal">Radio: Normal / Abnormal</option>
+                      <option value="yes_no_na">Radio: Yes / No / N/A</option>
+                      <option value="text">Isian Teks Singkat</option>
+                    </select>
+                  </div>
+                </div>
+
+                <label class="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
+                  <input id="newChkRequired" type="checkbox" checked class="rounded border-slate-300 text-sky-600 focus:ring-sky-500" />
+                  <span>Wajib diisi (Required *)</span>
+                </label>
+
+                <button type="submit" class="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-sky-700 transition">
+                  <i data-lucide="plus-circle" class="w-4 h-4"></i>
+                  <span>Tambahkan ke Form Checklist</span>
+                </button>
+              </form>
+            </section>
+
+            <!-- Form Tambah Banyak Pertanyaan Sekaligus (Bulk Add) -->
+            <section class="bg-white rounded-2xl border border-slate-200/90 p-5 space-y-4">
+              <div>
+                <h3 class="text-base font-bold text-slate-900">Tambah Banyak Pertanyaan Sekaligus (Bulk Add)</h3>
+                <p class="text-xs text-slate-500">Salin & tempel daftar pertanyaan Anda (<strong>1 baris = 1 pertanyaan</strong>). Semua otomatis dibuat dengan pilihan <strong>Yes / No</strong>.</p>
+              </div>
+
+              <form id="bulkAddChecklistQForm" class="space-y-3">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label for="bulkChkCategory" class="block text-xs font-semibold text-slate-700 mb-1">Kategori Default</label>
+                    <input id="bulkChkCategory" type="text" value="IT Operations" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-sky-500 focus:outline-none" />
+                  </div>
+                  <div>
+                    <label for="bulkChkType" class="block text-xs font-semibold text-slate-700 mb-1">Tipe Jawaban</label>
+                    <select id="bulkChkType" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:border-sky-500 focus:outline-none">
+                      <option value="yes_no">Radio: Yes / No</option>
+                      <option value="normal_abnormal">Radio: Normal / Abnormal</option>
+                      <option value="yes_no_na">Radio: Yes / No / N/A</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label for="bulkChkLines" class="block text-xs font-semibold text-slate-700 mb-1">Daftar Pertanyaan (1 baris per pertanyaan)</label>
+                  <textarea
+                    id="bulkChkLines"
+                    rows="5"
+                    required
+                    placeholder="Is interface PBX running?
+Is PMS server running normally?
+Is internet main & backup link UP?
+Is CCTV recording active on all NVR?"
+                    class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-sky-500 focus:outline-none"
+                  ></textarea>
+                </div>
+
+                <button type="submit" class="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-navy-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-navy-800 transition">
+                  <i data-lucide="layers" class="w-4 h-4"></i>
+                  <span>Impor Semua Baris Pertanyaan</span>
+                </button>
+              </form>
+            </section>
+          </div>
+
+          <!-- Daftar Pertanyaan Tersimpan -->
+          <section class="bg-white rounded-2xl border border-slate-200/90 p-5 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="text-base font-bold text-slate-900">Daftar Pertanyaan Daily Checklist (${state.checklistQuestions.length} item)</h3>
+                <p class="text-xs text-slate-500">Atur urutan tampilan, aktif/nonaktifkan pertanyaan, atau hapus item yang tidak diperlukan.</p>
+              </div>
+              <button type="button" data-chk-subtab="form" class="inline-flex items-center gap-1.5 rounded-xl bg-sky-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-sky-700 transition">
+                <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i>
+                <span>Kembali ke Form Pengisian</span>
+              </button>
+            </div>
+
+            <div class="overflow-x-auto rounded-xl border border-slate-200">
+              <table class="min-w-full divide-y divide-slate-200 text-xs sm:text-sm">
+                <thead class="bg-slate-50 text-slate-600">
+                  <tr>
+                    <th class="px-3 py-2.5 text-left font-semibold w-12">No</th>
+                    <th class="px-3 py-2.5 text-left font-semibold">Pertanyaan</th>
+                    <th class="px-3 py-2.5 text-left font-semibold">Kategori</th>
+                    <th class="px-3 py-2.5 text-left font-semibold">Tipe Jawaban</th>
+                    <th class="px-3 py-2.5 text-center font-semibold">Status</th>
+                    <th class="px-3 py-2.5 text-right font-semibold">Urutan & Aksi</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 bg-white">
+                  ${state.checklistQuestions.length ? state.checklistQuestions.map((q, idx) => `
+                    <tr class="${q.active === false ? 'bg-slate-50/70 opacity-60' : 'hover:bg-slate-50/70'}">
+                      <td class="px-3 py-2.5 font-semibold text-slate-500">${idx + 1}</td>
+                      <td class="px-3 py-2.5 font-medium text-slate-900">
+                        ${escapeHtml(q.question)}
+                        ${q.required !== false ? '<span class="text-rose-600 font-bold">*</span>' : ''}
+                      </td>
+                      <td class="px-3 py-2.5 text-slate-600">${escapeHtml(q.category || '-')}</td>
+                      <td class="px-3 py-2.5 text-xs text-slate-600">${escapeHtml(getQuestionTypeLabel(q.type))}</td>
+                      <td class="px-3 py-2.5 text-center">
+                        <button
+                          type="button"
+                          data-toggle-chk-q="${escapeHtml(q.id)}"
+                          class="rounded-full border px-2.5 py-0.5 text-xs font-semibold transition ${
+                            q.active !== false
+                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
+                              : 'bg-slate-100 text-slate-500 border-slate-200 hover:bg-slate-200'
+                          }"
+                        >
+                          ${q.active !== false ? 'Aktif' : 'Nonaktif'}
+                        </button>
+                      </td>
+                      <td class="px-3 py-2.5 text-right whitespace-nowrap space-x-1">
+                        <button type="button" data-move-chk-q="${idx}" data-dir="-1" ${idx === 0 ? 'disabled' : ''} title="Geser ke atas" class="rounded-lg border border-slate-200 p-1 text-slate-600 hover:bg-slate-100 disabled:opacity-30">
+                          <i data-lucide="arrow-up" class="w-3.5 h-3.5"></i>
+                        </button>
+                        <button type="button" data-move-chk-q="${idx}" data-dir="1" ${idx === state.checklistQuestions.length - 1 ? 'disabled' : ''} title="Geser ke bawah" class="rounded-lg border border-slate-200 p-1 text-slate-600 hover:bg-slate-100 disabled:opacity-30">
+                          <i data-lucide="arrow-down" class="w-3.5 h-3.5"></i>
+                        </button>
+                        <button type="button" data-delete-chk-q="${escapeHtml(q.id)}" title="Hapus pertanyaan" class="rounded-lg border border-rose-200 bg-rose-50 p-1 text-rose-700 hover:bg-rose-100">
+                          <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                        </button>
+                      </td>
+                    </tr>
+                  `).join('') : `
+                    <tr><td colspan="6" class="px-4 py-6 text-center text-slate-500">Belum ada pertanyaan tersimpan.</td></tr>
+                  `}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        ` : ''}
+
+        ${checklistSubTab === 'report' ? `
+          <!-- TAB 3: RIWAYAT & REKAP DAILY CHECKLIST -->
+          <section class="bg-white rounded-2xl border border-slate-200/90 p-5 space-y-4 print-shadow-none">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div class="flex flex-wrap items-center gap-2">
+                <button id="chkRepAllBtn" type="button" class="rounded-xl px-3.5 py-2 text-xs font-semibold transition ${checklistReportFilterMode === 'all' ? 'bg-navy-900 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}">
+                  Semua Riwayat (${state.dailyChecklistEntries.length})
+                </button>
+                <button id="chkRepDailyBtn" type="button" class="rounded-xl px-3.5 py-2 text-xs font-semibold transition ${checklistReportFilterMode === 'daily' ? 'bg-navy-900 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}">
+                  Filter Tanggal
+                </button>
+                ${checklistReportFilterMode === 'daily' ? `
+                  <input id="chkRepDateInput" type="date" value="${escapeHtml(checklistReportFilterDate)}" class="rounded-xl border border-slate-300 px-3 py-1.5 text-xs focus:border-sky-500 focus:outline-none" />
+                ` : ''}
+              </div>
+
+              <button id="chkExportCsvBtn" type="button" class="no-print inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 transition">
+                <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i>
+                <span>Export CSV Checklist</span>
+              </button>
+            </div>
+
+            <div class="overflow-x-auto rounded-xl border border-slate-200">
+              <table class="min-w-full divide-y divide-slate-200 text-xs sm:text-sm">
+                <thead class="bg-slate-50 text-slate-600">
+                  <tr>
+                    <th class="px-3 py-2.5 text-left font-semibold">Date & Time</th>
+                    <th class="px-3 py-2.5 text-left font-semibold">Petugas</th>
+                    <th class="px-3 py-2.5 text-center font-semibold">Yes / Normal</th>
+                    <th class="px-3 py-2.5 text-center font-semibold">No / Abnormal</th>
+                    <th class="px-3 py-2.5 text-center font-semibold">Status</th>
+                    <th class="px-3 py-2.5 text-left font-semibold">Catatan</th>
+                    <th class="no-print px-3 py-2.5 text-right font-semibold">Detail & Aksi</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 bg-white">
+                  ${filteredEntries.length ? filteredEntries.map((entry) => {
+                    const hasIssue = Number(entry.noCount || 0) > 0;
+                    return `
+                      <tr class="hover:bg-slate-50/70">
+                        <td class="px-3 py-2.5 tabular-nums whitespace-nowrap font-medium text-slate-900">
+                          ${escapeHtml(normalizeDateToIso(entry.date))} <span class="text-slate-500">${escapeHtml(normalizeTimeToHhMm(entry.time))}</span>
+                        </td>
+                        <td class="px-3 py-2.5 text-slate-700">${escapeHtml(entry.pic || '-')}</td>
+                        <td class="px-3 py-2.5 text-center font-semibold text-emerald-700 tabular-nums">${entry.yesCount || 0}</td>
+                        <td class="px-3 py-2.5 text-center font-semibold ${hasIssue ? 'text-rose-700' : 'text-slate-400'} tabular-nums">${entry.noCount || 0}</td>
+                        <td class="px-3 py-2.5 text-center">
+                          <span class="rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
+                            hasIssue
+                              ? 'bg-rose-50 text-rose-700 border-rose-200'
+                              : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                          }">
+                            ${hasIssue ? `${entry.noCount} Temuan` : 'Semua Normal'}
+                          </span>
+                        </td>
+                        <td class="px-3 py-2.5 text-xs text-slate-600">${escapeHtml(entry.notes || '-')}</td>
+                        <td class="no-print px-3 py-2.5 text-right whitespace-nowrap space-x-1">
+                          <button type="button" data-view-chk-entry="${entry.id}" class="rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1 text-xs font-semibold text-sky-700 hover:bg-sky-100 transition">
+                            Lihat Jawaban
+                          </button>
+                          <button type="button" data-delete-chk-entry="${entry.id}" title="Hapus laporan" class="rounded-lg p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                          </button>
+                        </td>
+                      </tr>
+                    `;
+                  }).join('') : `
+                    <tr>
+                      <td colspan="7" class="px-4 py-8 text-center text-sm text-slate-500">
+                        Belum ada data pengisian Daily Checklist untuk filter ini.
+                      </td>
+                    </tr>
+                  `}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        ` : ''}
+      `;
+    }
+
+    function bindDailyChecklistEvents() {
+      document.querySelectorAll('[data-chk-subtab]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          checklistSubTab = btn.getAttribute('data-chk-subtab') || 'form';
+          renderAll();
+        });
+      });
+
+      // Submit Form Pengisian Daily Checklist
+      const submitForm = document.getElementById('dailyChecklistSubmitForm');
+      submitForm?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const date = document.getElementById('chkDate').value;
+        const time = document.getElementById('chkTime').value;
+        const notes = document.getElementById('chkNotes').value.trim();
+        const activeQuestions = state.checklistQuestions.filter((q) => q.active !== false);
+
+        if (!date || !time) {
+          showToast('Mohon isi Date dan Time terlebih dahulu.', 'error');
+          return;
+        }
+        if (!activeQuestions.length) {
+          showToast('Belum ada pertanyaan aktif. Tambahkan pertanyaan di tab Kelola Pertanyaan.', 'error');
+          return;
+        }
+
+        const answers = [];
+        let yesCount = 0;
+        let noCount = 0;
+
+        for (const q of activeQuestions) {
+          let val = '';
+          if (q.type === 'text') {
+            const inp = submitForm.querySelector(`[name="chk_ans_${q.id}"]`);
+            val = inp ? inp.value.trim() : '';
+          } else {
+            const checked = submitForm.querySelector(`[name="chk_ans_${q.id}"]:checked`);
+            val = checked ? checked.value : '';
+          }
+
+          if (q.required !== false && !val) {
+            showToast(`Pertanyaan "${q.question}" wajib diisi.`, 'error');
+            return;
+          }
+
+          const lower = val.toLowerCase();
+          if (lower === 'yes' || lower === 'normal') yesCount++;
+          if (lower === 'no' || lower === 'abnormal') noCount++;
+
+          answers.push({
+            questionId: q.id,
+            category: q.category || 'Umum',
+            question: q.question,
+            answer: val || '-',
+          });
+        }
+
+        const picName = getCurrentUserLabel();
+        const entry = {
+          id: Date.now(),
+          date,
+          time,
+          pic: picName,
+          notes,
+          answers,
+          yesCount,
+          noCount,
+          totalItems: answers.length,
+          synced: false,
+        };
+
+        state.dailyChecklistEntries.unshift(entry);
+        checklistReportFilterDate = date;
+        checklistSubTab = 'report';
+        saveState();
+        renderAll();
+        showToast(`Daily Checklist tanggal ${date} berhasil disimpan!`);
+
+        await postToSheets({
+          action: 'addDailyChecklist',
+          item: {
+            ...entry,
+            answersJson: JSON.stringify(answers),
+          },
+        });
+      });
+
+      document.getElementById('chkClearBtn')?.addEventListener('click', () => {
+        submitForm?.reset();
+        showToast('Form dikosongkan.', 'info');
+      });
+
+      // Tambah 1 Pertanyaan Baru
+      const addSingleForm = document.getElementById('addSingleChecklistQForm');
+      addSingleForm?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const question = document.getElementById('newChkQuestion').value.trim();
+        const category = document.getElementById('newChkCategory').value.trim() || 'IT Operations';
+        const type = document.getElementById('newChkType').value || 'yes_no';
+        const required = document.getElementById('newChkRequired').checked;
+
+        if (!question) return;
+
+        state.checklistQuestions.push({
+          id: 'chk_q_' + Date.now(),
+          question,
+          category,
+          type,
+          required,
+          active: true,
+        });
+
+        saveState();
+        renderAll();
+        showToast(`Pertanyaan "${question}" berhasil ditambahkan!`);
+      });
+
+      // Tambah Banyak Pertanyaan Sekaligus (Bulk Add)
+      const bulkForm = document.getElementById('bulkAddChecklistQForm');
+      bulkForm?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const category = document.getElementById('bulkChkCategory').value.trim() || 'IT Operations';
+        const type = document.getElementById('bulkChkType').value || 'yes_no';
+        const rawLines = document.getElementById('bulkChkLines').value;
+
+        const lines = rawLines
+          .split(/\r?\n/)
+          .map((l) => l.replace(/^\d+[\.\)]\s*/, '').trim())
+          .filter(Boolean);
+
+        if (!lines.length) {
+          showToast('Masukkan minimal 1 baris pertanyaan.', 'error');
+          return;
+        }
+
+        const baseTime = Date.now();
+        lines.forEach((line, idx) => {
+          state.checklistQuestions.push({
+            id: `chk_q_${baseTime}_${idx}`,
+            question: line,
+            category,
+            type,
+            required: true,
+            active: true,
+          });
+        });
+
+        saveState();
+        renderAll();
+        showToast(`${lines.length} pertanyaan berhasil ditambahkan ke Daily Checklist!`);
+      });
+
+      // Toggle Aktif / Nonaktif Pertanyaan
+      document.querySelectorAll('[data-toggle-chk-q]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const qId = btn.getAttribute('data-toggle-chk-q');
+          const item = state.checklistQuestions.find((q) => String(q.id) === String(qId));
+          if (!item) return;
+          item.active = item.active === false ? true : false;
+          saveState();
+          renderAll();
+        });
+      });
+
+      // Geser Urutan Pertanyaan
+      document.querySelectorAll('[data-move-chk-q]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const idx = Number(btn.getAttribute('data-move-chk-q'));
+          const dir = Number(btn.getAttribute('data-dir'));
+          const targetIdx = idx + dir;
+          if (targetIdx < 0 || targetIdx >= state.checklistQuestions.length) return;
+          const temp = state.checklistQuestions[idx];
+          state.checklistQuestions[idx] = state.checklistQuestions[targetIdx];
+          state.checklistQuestions[targetIdx] = temp;
+          saveState();
+          renderAll();
+        });
+      });
+
+      // Hapus Pertanyaan
+      document.querySelectorAll('[data-delete-chk-q]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const qId = btn.getAttribute('data-delete-chk-q');
+          state.checklistQuestions = state.checklistQuestions.filter((q) => String(q.id) !== String(qId));
+          saveState();
+          renderAll();
+          showToast('Pertanyaan dihapus.', 'info');
+        });
+      });
+
+      // Filter Riwayat & Detail Jawaban
+      document.getElementById('chkRepAllBtn')?.addEventListener('click', () => {
+        checklistReportFilterMode = 'all';
+        renderAll();
+      });
+
+      document.getElementById('chkRepDailyBtn')?.addEventListener('click', () => {
+        checklistReportFilterMode = 'daily';
+        renderAll();
+      });
+
+      document.getElementById('chkRepDateInput')?.addEventListener('change', (e) => {
+        checklistReportFilterDate = e.target.value;
+        renderAll();
+      });
+
+      document.querySelectorAll('[data-view-chk-entry]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = Number(btn.getAttribute('data-view-chk-entry'));
+          const entry = state.dailyChecklistEntries.find((e) => e.id === id);
+          if (entry) openChecklistDetailModal(entry);
+        });
+      });
+
+      document.querySelectorAll('[data-delete-chk-entry]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = Number(btn.getAttribute('data-delete-chk-entry'));
+          openConfirmModal({
+            title: 'Hapus Laporan Daily Checklist',
+            message: 'Laporan pengecekan ini akan dihapus permanen. Lanjutkan?',
+            confirmText: 'Hapus',
+            onConfirm: () => {
+              state.dailyChecklistEntries = state.dailyChecklistEntries.filter((e) => e.id !== id);
+              saveState();
+              renderAll();
+              showToast('Laporan Daily Checklist dihapus.', 'info');
+            },
+          });
+        });
+      });
+
+      document.getElementById('chkExportCsvBtn')?.addEventListener('click', () => {
+        if (!state.dailyChecklistEntries.length) {
+          showToast('Belum ada data checklist untuk di-export.', 'info');
+          return;
+        }
+        const rows = [['Date', 'Time', 'PIC', 'Kategori', 'Pertanyaan', 'Jawaban', 'Catatan']];
+        state.dailyChecklistEntries.forEach((entry) => {
+          (entry.answers || []).forEach((ans) => {
+            rows.push([
+              normalizeDateToIso(entry.date),
+              normalizeTimeToHhMm(entry.time),
+              `"${String(entry.pic || '').replace(/"/g, '""')}"`,
+              `"${String(ans.category || '').replace(/"/g, '""')}"`,
+              `"${String(ans.question || '').replace(/"/g, '""')}"`,
+              `"${String(ans.answer || '').replace(/"/g, '""')}"`,
+              `"${String(entry.notes || '').replace(/"/g, '""')}"`,
+            ]);
+          });
+        });
+        const blob = new Blob([rows.map((r) => r.join(',')).join('\n')], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `aston-tpi-daily-checklist-${TODAY_ISO}.csv`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('CSV Daily Checklist berhasil diunduh.');
+      });
+    }
+
+    // =========================================================================
+    // 6. MENU DAILY (GRAFIK 14 ISIAN TERAKHIR)
     // =========================================================================
     function renderDailyView() {
       const last14 = getLast14DailyLogs();
@@ -1425,7 +2255,7 @@
     }
 
     // =========================================================================
-    // 6. MENU WIFI REPORT (FILTER BULANAN + DARI s/d TANGGAL SEJAJAR) & FORM
+    // 7. MENU WIFI REPORT & WIFI FORM
     // =========================================================================
     const REPORT_CATEGORIES = [
       { id: 'sla', label: 'WiFi & AP SLA', desc: 'Rekap RSSI (tanpa syarat SNR), throughput, dan bukti screenshot AP Status Page.' },
@@ -2353,7 +3183,7 @@
     }
 
     // =========================================================================
-    // 7. MENU LAINNYA & LOCAL USER
+    // 8. MENU LAINNYA & LOCAL USER
     // =========================================================================
     function renderDashboardView() {
       const last14 = getLast14DailyLogs();
@@ -2374,9 +3204,9 @@
             <div class="mt-1 text-xs text-sky-700 font-medium">Aston Tanjungpinang</div>
           </div>
           <div class="bg-white rounded-2xl border border-slate-200 p-4">
-            <div class="text-xs font-semibold uppercase text-slate-500">Total Inspeksi WiFi</div>
-            <div class="mt-1 text-2xl font-bold text-slate-900 tabular-nums">${state.wifiInspections.length}</div>
-            <div class="mt-1 text-xs text-sky-700 font-medium">Tersinkron ke WiFi Report</div>
+            <div class="text-xs font-semibold uppercase text-slate-500">Daily Checklist Tersimpan</div>
+            <div class="mt-1 text-2xl font-bold text-slate-900 tabular-nums">${state.dailyChecklistEntries.length}</div>
+            <div class="mt-1 text-xs text-sky-700 font-medium">${state.checklistQuestions.filter((q) => q.active !== false).length} pertanyaan aktif</div>
           </div>
           <div class="bg-white rounded-2xl border border-slate-200 p-4">
             <div class="text-xs font-semibold uppercase text-slate-500">User Aktif & Menu</div>
@@ -2997,7 +3827,7 @@
     }
 
     // =========================================================================
-    // 8. RENDER UTAMA & EVENT GLOBAL
+    // 9. RENDER UTAMA & EVENT GLOBAL
     // =========================================================================
     function renderAll() {
       try {
@@ -3016,6 +3846,10 @@
         switch (state.activeTab) {
           case 'dashboard':
             container.innerHTML = renderDashboardView();
+            break;
+          case 'daily-checklist':
+            container.innerHTML = renderDailyChecklistView();
+            bindDailyChecklistEvents();
             break;
           case 'activity':
             container.innerHTML = renderSimpleListView(
@@ -3088,6 +3922,19 @@
 
       document.getElementById('imagePreviewModal')?.addEventListener('click', (e) => {
         if (e.target.id === 'imagePreviewModal') {
+          e.target.classList.add('hidden');
+          e.target.classList.remove('flex');
+        }
+      });
+
+      document.getElementById('closeChecklistDetailBtn')?.addEventListener('click', () => {
+        const modal = document.getElementById('checklistDetailModal');
+        modal?.classList.add('hidden');
+        modal?.classList.remove('flex');
+      });
+
+      document.getElementById('checklistDetailModal')?.addEventListener('click', (e) => {
+        if (e.target.id === 'checklistDetailModal') {
           e.target.classList.add('hidden');
           e.target.classList.remove('flex');
         }
