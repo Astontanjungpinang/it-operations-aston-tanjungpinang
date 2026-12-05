@@ -247,7 +247,7 @@
     // 1. KONFIGURASI GOOGLE SHEETS, SLA WIFI (TANPA SNR), HAK AKSES & DATA AWAL
     // =========================================================================
     const SHEETS_API_URL = 'https://script.google.com/macros/s/AKfycbzbWzdnb8txeFvj7RkAcayuTFJ1sBkviFmpIc7GAiyoLWpJMOzMXrH-dJPhuMGmekErUg/exec';
-    const STORAGE_KEY = 'it_ops_report_v14_aston_tanjungpinang';
+    const STORAGE_KEY = 'it_ops_report_v15_aston_tanjungpinang';
 
     const WIFI_SLA_CONFIG = {
       'Public Area': {
@@ -307,6 +307,25 @@
         question: 'Is interface PBX running?',
         category: 'Server & PBX',
         type: 'yes_no',
+        hasRemarks: true,
+        required: true,
+        active: true,
+      },
+      {
+        id: 'chk_q2',
+        question: 'Is interface TAX running?',
+        category: 'Server & PBX',
+        type: 'yes_no',
+        hasRemarks: true,
+        required: true,
+        active: true,
+      },
+      {
+        id: 'chk_q3',
+        question: 'Is Realta system running?',
+        category: 'PMS & POS System',
+        type: 'yes_no',
+        hasRemarks: true,
         required: true,
         active: true,
       },
@@ -467,6 +486,18 @@
       return [...(DEFAULT_ROLE_PERMISSIONS[role] || DEFAULT_ROLE_PERMISSIONS.Staff)];
     }
 
+    function normalizeChecklistQuestions(list) {
+      return list.map((q, idx) => ({
+        id: q.id || `chk_q_${idx + 1}`,
+        question: String(q.question || '').trim(),
+        category: String(q.category || 'IT Operations').trim(),
+        type: q.type || 'yes_no',
+        hasRemarks: q.hasRemarks !== false,
+        required: q.required !== false,
+        active: q.active !== false,
+      }));
+    }
+
     function normalizeStateShape(rawObj) {
       const mergedRolePerms = {
         Admin: [...ALL_MENU_IDS],
@@ -502,6 +533,10 @@
 
       const isLoggedIn = mergedUsers.length === 0 ? true : Boolean(rawObj?.isLoggedIn ?? true);
 
+      const rawQuestions = Array.isArray(rawObj?.checklistQuestions) && rawObj.checklistQuestions.length > 0
+        ? rawObj.checklistQuestions
+        : cloneData(DEFAULT_CHECKLIST_QUESTIONS);
+
       return {
         ...cloneData(DEFAULT_STATE),
         ...rawObj,
@@ -510,9 +545,7 @@
         activeUserId: validActiveUser,
         isLoggedIn,
         dailyLogs: Array.isArray(rawObj?.dailyLogs) ? rawObj.dailyLogs : cloneData(DEFAULT_STATE.dailyLogs),
-        checklistQuestions: Array.isArray(rawObj?.checklistQuestions) && rawObj.checklistQuestions.length > 0
-          ? rawObj.checklistQuestions
-          : cloneData(DEFAULT_CHECKLIST_QUESTIONS),
+        checklistQuestions: normalizeChecklistQuestions(rawQuestions),
         dailyChecklistEntries: Array.isArray(rawObj?.dailyChecklistEntries) ? rawObj.dailyChecklistEntries : [],
         wifiInspections: Array.isArray(rawObj?.wifiInspections) ? rawObj.wifiInspections : cloneData(DEFAULT_STATE.wifiInspections),
         activities: Array.isArray(rawObj?.activities) ? rawObj.activities : cloneData(DEFAULT_STATE.activities),
@@ -526,8 +559,8 @@
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) {
-          // Coba migrasi dari penyimpanan versi sebelumnya (v13) bila ada
-          const prevRaw = localStorage.getItem('it_ops_report_v13_aston_tanjungpinang');
+          const prevRaw = localStorage.getItem('it_ops_report_v14_aston_tanjungpinang')
+            || localStorage.getItem('it_ops_report_v13_aston_tanjungpinang');
           if (prevRaw) {
             const migrated = normalizeStateShape(JSON.parse(prevRaw));
             migrated.users = migrated.users.map((u) => {
@@ -1047,7 +1080,7 @@
       if (!modal || !bodyEl) return;
 
       titleEl.textContent = `Daily Checklist • ${normalizeDateToIso(entry.date)} (${normalizeTimeToHhMm(entry.time)})`;
-      metaEl.textContent = `Petugas: ${entry.pic || '-'} • Total Item: ${entry.answers?.length || 0} • Catatan: ${entry.notes || '-'}`;
+      metaEl.textContent = `Petugas: ${entry.pic || '-'} • Total Item: ${entry.answers?.length || 0} • Catatan Umum: ${entry.notes || '-'}`;
 
       const answers = Array.isArray(entry.answers) ? entry.answers : [];
       bodyEl.innerHTML = answers.length ? answers.map((ans, idx) => {
@@ -1060,15 +1093,24 @@
             ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
             : 'bg-slate-100 text-slate-700 border-slate-200';
 
+        const remarkText = String(ans.remarks || '').trim();
+
         return `
-          <div class="flex items-start justify-between gap-3 rounded-xl border border-slate-200 p-3 text-xs sm:text-sm">
-            <div>
-              <span class="text-[11px] font-semibold text-sky-700 uppercase">${escapeHtml(ans.category || 'Umum')}</span>
-              <div class="font-medium text-slate-900">${idx + 1}. ${escapeHtml(ans.question)}</div>
+          <div class="rounded-xl border border-slate-200 p-3 text-xs sm:text-sm space-y-1.5">
+            <div class="flex items-start justify-between gap-3">
+              <div>
+                <span class="text-[11px] font-semibold text-sky-700 uppercase">${escapeHtml(ans.category || 'Umum')}</span>
+                <div class="font-medium text-slate-900">${idx + 1}. ${escapeHtml(ans.question)}</div>
+              </div>
+              <span class="shrink-0 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${badgeCls}">
+                ${escapeHtml(ans.answer || '-')}
+              </span>
             </div>
-            <span class="shrink-0 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${badgeCls}">
-              ${escapeHtml(ans.answer || '-')}
-            </span>
+            ${remarkText ? `
+              <div class="rounded-lg bg-slate-50 border border-slate-200/80 px-2.5 py-1.5 text-xs text-slate-600">
+                <strong class="text-slate-700">Remarks:</strong> ${escapeHtml(remarkText)}
+              </div>
+            ` : ''}
           </div>
         `;
       }).join('') : '<p class="text-sm text-slate-500">Tidak ada rincian jawaban.</p>';
@@ -1199,7 +1241,7 @@
     }
 
     // =========================================================================
-    // 5. MENU DAILY CHECKLIST (FORM MIRIP GOOGLE FORM + KELOLA PERTANYAAN + REKAP)
+    // 5. MENU DAILY CHECKLIST (FORM MIRIP GOOGLE FORM + REMARKS PER ITEM + BUILDER)
     // =========================================================================
     function getQuestionOptions(qType) {
       if (qType === 'normal_abnormal') return ['Normal', 'Abnormal'];
@@ -1208,10 +1250,10 @@
     }
 
     function getQuestionTypeLabel(qType) {
-      if (qType === 'normal_abnormal') return 'Pilihan: Normal / Abnormal';
-      if (qType === 'yes_no_na') return 'Pilihan: Yes / No / N/A';
+      if (qType === 'normal_abnormal') return 'Radio: Normal / Abnormal';
+      if (qType === 'yes_no_na') return 'Radio: Yes / No / N/A';
       if (qType === 'text') return 'Isian Teks Singkat';
-      return 'Pilihan: Yes / No';
+      return 'Radio: Yes / No';
     }
 
     function renderDailyChecklistView() {
@@ -1232,7 +1274,7 @@
           <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
             <div>
               <h2 class="text-lg font-bold text-slate-900">IT Daily Checklist • Aston Tanjungpinang</h2>
-              <p class="text-xs text-slate-500">Pemeriksaan operasional harian IT. Anda dapat menambah atau mengatur item pertanyaan checklist sendiri kapan saja.</p>
+              <p class="text-xs text-slate-500">Pemeriksaan operasional harian IT lengkap dengan kolom Remarks di bawah setiap item pertanyaan.</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
               <span class="rounded-full bg-sky-50 text-sky-700 border border-sky-200 px-3 py-1 text-xs font-semibold">
@@ -1287,7 +1329,7 @@
         </section>
 
         ${checklistSubTab === 'form' ? `
-          <!-- TAB 1: FORM PENGISIAN DAILY CHECKLIST (GAYA GOOGLE FORM) -->
+          <!-- TAB 1: FORM PENGISIAN DAILY CHECKLIST (GAYA GOOGLE FORM + REMARKS PER ITEM) -->
           <form id="dailyChecklistSubmitForm" class="max-w-3xl mx-auto space-y-4">
             <!-- Kartu Header Form -->
             <div class="rounded-2xl bg-white border border-slate-200 border-t-8 border-t-sky-600 p-5 sm:p-6 shadow-xs">
@@ -1333,48 +1375,68 @@
               />
             </div>
 
-            <!-- Kartu Daftar Pertanyaan Checklist Dinamis -->
+            <!-- Kartu Daftar Pertanyaan Checklist Dinamis + Remarks Card di bawahnya -->
             ${activeQuestions.length ? activeQuestions.map((q, idx) => {
               const options = getQuestionOptions(q.type);
+              const includeRemarks = q.hasRemarks !== false;
               return `
-                <div class="rounded-2xl bg-white border border-slate-200 p-5 sm:p-6 space-y-3 shadow-xs">
-                  <div class="flex flex-wrap items-start justify-between gap-2">
-                    <div class="text-sm sm:text-base font-medium text-slate-900">
-                      <span class="text-slate-400 font-semibold mr-1">${idx + 1}.</span>
-                      ${escapeHtml(q.question)}
-                      ${q.required !== false ? '<span class="text-rose-600 font-bold ml-0.5">*</span>' : ''}
+                <div class="space-y-3">
+                  <!-- Kartu Pertanyaan Utama -->
+                  <div class="rounded-2xl bg-white border border-slate-200 p-5 sm:p-6 space-y-3 shadow-xs">
+                    <div class="flex flex-wrap items-start justify-between gap-2">
+                      <div class="text-sm sm:text-base font-medium text-slate-900">
+                        <span class="text-slate-400 font-semibold mr-1">${idx + 1}.</span>
+                        ${escapeHtml(q.question)}
+                        ${q.required !== false ? '<span class="text-rose-600 font-bold ml-0.5">*</span>' : ''}
+                      </div>
+                      ${q.category ? `
+                        <span class="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
+                          ${escapeHtml(q.category)}
+                        </span>
+                      ` : ''}
                     </div>
-                    ${q.category ? `
-                      <span class="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
-                        ${escapeHtml(q.category)}
-                      </span>
-                    ` : ''}
+
+                    ${q.type === 'text' ? `
+                      <input
+                        type="text"
+                        name="chk_ans_${escapeHtml(q.id)}"
+                        ${q.required !== false ? 'required' : ''}
+                        placeholder="Your answer"
+                        class="w-full border-b-2 border-slate-300 bg-slate-50/50 px-3 py-2 text-sm text-slate-800 rounded-t-lg focus:border-sky-600 focus:bg-white focus:outline-none"
+                      />
+                    ` : `
+                      <div class="space-y-2.5 pt-1">
+                        ${options.map((opt) => `
+                          <label class="flex items-center gap-3 text-sm text-slate-800 cursor-pointer hover:bg-slate-50 rounded-lg px-2 py-1.5 -mx-2 transition">
+                            <input
+                              type="radio"
+                              name="chk_ans_${escapeHtml(q.id)}"
+                              value="${escapeHtml(opt)}"
+                              ${q.required !== false ? 'required' : ''}
+                              class="h-4 w-4 text-sky-600 border-slate-300 focus:ring-sky-500"
+                            />
+                            <span>${escapeHtml(opt)}</span>
+                          </label>
+                        `).join('')}
+                      </div>
+                    `}
                   </div>
 
-                  ${q.type === 'text' ? `
-                    <input
-                      type="text"
-                      name="chk_ans_${escapeHtml(q.id)}"
-                      ${q.required !== false ? 'required' : ''}
-                      placeholder="Jawaban Anda..."
-                      class="w-full border-b-2 border-slate-300 bg-slate-50/50 px-3 py-2 text-sm text-slate-800 rounded-t-lg focus:border-sky-600 focus:bg-white focus:outline-none"
-                    />
-                  ` : `
-                    <div class="space-y-2.5 pt-1">
-                      ${options.map((opt) => `
-                        <label class="flex items-center gap-3 text-sm text-slate-800 cursor-pointer hover:bg-slate-50 rounded-lg px-2 py-1.5 -mx-2 transition">
-                          <input
-                            type="radio"
-                            name="chk_ans_${escapeHtml(q.id)}"
-                            value="${escapeHtml(opt)}"
-                            ${q.required !== false ? 'required' : ''}
-                            class="h-4 w-4 text-sky-600 border-slate-300 focus:ring-sky-500"
-                          />
-                          <span>${escapeHtml(opt)}</span>
-                        </label>
-                      `).join('')}
+                  <!-- Kartu Remarks di bawah Pertanyaan -->
+                  ${includeRemarks ? `
+                    <div class="rounded-2xl bg-white border border-slate-200 p-5 sm:p-6 space-y-2 shadow-xs">
+                      <label for="chk_rem_${escapeHtml(q.id)}" class="block text-sm font-medium text-slate-900">
+                        Remarks
+                      </label>
+                      <input
+                        id="chk_rem_${escapeHtml(q.id)}"
+                        type="text"
+                        name="chk_rem_${escapeHtml(q.id)}"
+                        placeholder="Your answer"
+                        class="w-full sm:w-2/3 border-b border-slate-300 bg-transparent px-1 py-1.5 text-sm text-slate-800 placeholder:text-slate-400 focus:border-b-2 focus:border-sky-600 focus:outline-none"
+                      />
                     </div>
-                  `}
+                  ` : ''}
                 </div>
               `;
             }).join('') : `
@@ -1387,16 +1449,16 @@
               </div>
             `}
 
-            <!-- Kartu Catatan Tambahan -->
+            <!-- Kartu Catatan Umum -->
             <div class="rounded-2xl bg-white border border-slate-200 p-5 sm:p-6 space-y-2 shadow-xs">
               <label for="chkNotes" class="block text-sm font-semibold text-slate-900">
-                Catatan / Keterangan Tambahan <span class="text-xs font-normal text-slate-400">(Opsional)</span>
+                Overall Summary / Catatan Umum <span class="text-xs font-normal text-slate-400">(Opsional)</span>
               </label>
               <input
                 id="chkNotes"
                 type="text"
-                placeholder="Isi jika ada kendala atau tindakan perbaikan yang dilakukan..."
-                class="w-full border-b-2 border-slate-300 bg-slate-50/50 px-3 py-2 text-sm text-slate-800 rounded-t-lg focus:border-sky-600 focus:bg-white focus:outline-none"
+                placeholder="Your answer"
+                class="w-full border-b border-slate-300 bg-transparent px-1 py-1.5 text-sm text-slate-800 placeholder:text-slate-400 focus:border-b-2 focus:border-sky-600 focus:outline-none"
               />
             </div>
 
@@ -1420,13 +1482,13 @@
             <section class="bg-white rounded-2xl border border-slate-200/90 p-5 space-y-4">
               <div>
                 <h3 class="text-base font-bold text-slate-900">Tambah Pertanyaan Checklist Baru</h3>
-                <p class="text-xs text-slate-500">Tambahkan item pengecekan satu per satu sesuai standar checklist IT hotel Anda.</p>
+                <p class="text-xs text-slate-500">Tambahkan item pengecekan satu per satu lengkap dengan opsi kotak <strong>Remarks</strong> di bawahnya.</p>
               </div>
 
               <form id="addSingleChecklistQForm" class="space-y-3">
                 <div>
                   <label for="newChkQuestion" class="block text-xs font-semibold text-slate-700 mb-1">Pertanyaan / Item Pengecekan <span class="text-rose-600">*</span></label>
-                  <input id="newChkQuestion" type="text" required placeholder="Contoh: Is interface PBX running?" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-sky-500 focus:outline-none" />
+                  <input id="newChkQuestion" type="text" required placeholder="Contoh: Is interface TAX running?" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-sky-500 focus:outline-none" />
                 </div>
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1453,10 +1515,17 @@
                   </div>
                 </div>
 
-                <label class="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
-                  <input id="newChkRequired" type="checkbox" checked class="rounded border-slate-300 text-sky-600 focus:ring-sky-500" />
-                  <span>Wajib diisi (Required *)</span>
-                </label>
+                <div class="flex flex-col gap-2 pt-1">
+                  <label class="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
+                    <input id="newChkHasRemarks" type="checkbox" checked class="rounded border-slate-300 text-sky-600 focus:ring-sky-500" />
+                    <span>Sertakan kolom <strong>Remarks</strong> di bawah pertanyaan ini</span>
+                  </label>
+
+                  <label class="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
+                    <input id="newChkRequired" type="checkbox" checked class="rounded border-slate-300 text-sky-600 focus:ring-sky-500" />
+                    <span>Wajib diisi (Required *)</span>
+                  </label>
+                </div>
 
                 <button type="submit" class="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-sky-700 transition">
                   <i data-lucide="plus-circle" class="w-4 h-4"></i>
@@ -1469,7 +1538,7 @@
             <section class="bg-white rounded-2xl border border-slate-200/90 p-5 space-y-4">
               <div>
                 <h3 class="text-base font-bold text-slate-900">Tambah Banyak Pertanyaan Sekaligus (Bulk Add)</h3>
-                <p class="text-xs text-slate-500">Salin & tempel daftar pertanyaan Anda (<strong>1 baris = 1 pertanyaan</strong>). Semua otomatis dibuat dengan pilihan <strong>Yes / No</strong>.</p>
+                <p class="text-xs text-slate-500">Salin & tempel daftar pertanyaan Anda (<strong>1 baris = 1 pertanyaan</strong>). Otomatis dibuat dengan pilihan <strong>Yes / No</strong> & kolom <strong>Remarks</strong>.</p>
               </div>
 
               <form id="bulkAddChecklistQForm" class="space-y-3">
@@ -1495,12 +1564,17 @@
                     rows="5"
                     required
                     placeholder="Is interface PBX running?
-Is PMS server running normally?
-Is internet main & backup link UP?
+Is interface TAX running?
+Is Realta system running?
 Is CCTV recording active on all NVR?"
                     class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-sky-500 focus:outline-none"
                   ></textarea>
                 </div>
+
+                <label class="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
+                  <input id="bulkChkHasRemarks" type="checkbox" checked class="rounded border-slate-300 text-sky-600 focus:ring-sky-500" />
+                  <span>Sertakan kolom <strong>Remarks</strong> pada setiap baris pertanyaan</span>
+                </label>
 
                 <button type="submit" class="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-navy-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-navy-800 transition">
                   <i data-lucide="layers" class="w-4 h-4"></i>
@@ -1515,7 +1589,7 @@ Is CCTV recording active on all NVR?"
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h3 class="text-base font-bold text-slate-900">Daftar Pertanyaan Daily Checklist (${state.checklistQuestions.length} item)</h3>
-                <p class="text-xs text-slate-500">Atur urutan tampilan, aktif/nonaktifkan pertanyaan, atau hapus item yang tidak diperlukan.</p>
+                <p class="text-xs text-slate-500">Klik tombol pada kolom <strong>Remarks</strong> untuk menyalakan/mematikan kotak Remarks per pertanyaan.</p>
               </div>
               <button type="button" data-chk-subtab="form" class="inline-flex items-center gap-1.5 rounded-xl bg-sky-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-sky-700 transition">
                 <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i>
@@ -1531,6 +1605,7 @@ Is CCTV recording active on all NVR?"
                     <th class="px-3 py-2.5 text-left font-semibold">Pertanyaan</th>
                     <th class="px-3 py-2.5 text-left font-semibold">Kategori</th>
                     <th class="px-3 py-2.5 text-left font-semibold">Tipe Jawaban</th>
+                    <th class="px-3 py-2.5 text-center font-semibold">Remarks</th>
                     <th class="px-3 py-2.5 text-center font-semibold">Status</th>
                     <th class="px-3 py-2.5 text-right font-semibold">Urutan & Aksi</th>
                   </tr>
@@ -1545,6 +1620,19 @@ Is CCTV recording active on all NVR?"
                       </td>
                       <td class="px-3 py-2.5 text-slate-600">${escapeHtml(q.category || '-')}</td>
                       <td class="px-3 py-2.5 text-xs text-slate-600">${escapeHtml(getQuestionTypeLabel(q.type))}</td>
+                      <td class="px-3 py-2.5 text-center">
+                        <button
+                          type="button"
+                          data-toggle-chk-rem="${escapeHtml(q.id)}"
+                          class="rounded-full border px-2.5 py-0.5 text-xs font-semibold transition ${
+                            q.hasRemarks !== false
+                              ? 'bg-sky-50 text-sky-700 border-sky-200 hover:bg-sky-100'
+                              : 'bg-slate-100 text-slate-400 border-slate-200 hover:bg-slate-200'
+                          }"
+                        >
+                          ${q.hasRemarks !== false ? 'Ya (Remarks)' : 'Tanpa Remarks'}
+                        </button>
+                      </td>
                       <td class="px-3 py-2.5 text-center">
                         <button
                           type="button"
@@ -1571,7 +1659,7 @@ Is CCTV recording active on all NVR?"
                       </td>
                     </tr>
                   `).join('') : `
-                    <tr><td colspan="6" class="px-4 py-6 text-center text-slate-500">Belum ada pertanyaan tersimpan.</td></tr>
+                    <tr><td colspan="7" class="px-4 py-6 text-center text-slate-500">Belum ada pertanyaan tersimpan.</td></tr>
                   `}
                 </tbody>
               </table>
@@ -1610,13 +1698,20 @@ Is CCTV recording active on all NVR?"
                     <th class="px-3 py-2.5 text-center font-semibold">Yes / Normal</th>
                     <th class="px-3 py-2.5 text-center font-semibold">No / Abnormal</th>
                     <th class="px-3 py-2.5 text-center font-semibold">Status</th>
-                    <th class="px-3 py-2.5 text-left font-semibold">Catatan</th>
+                    <th class="px-3 py-2.5 text-left font-semibold">Ringkasan Remarks</th>
                     <th class="no-print px-3 py-2.5 text-right font-semibold">Detail & Aksi</th>
                   </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100 bg-white">
                   ${filteredEntries.length ? filteredEntries.map((entry) => {
                     const hasIssue = Number(entry.noCount || 0) > 0;
+                    const itemRemarks = (entry.answers || [])
+                      .filter((a) => String(a.remarks || '').trim() !== '')
+                      .map((a) => `${a.question}: ${a.remarks}`);
+                    const remarkSummary = itemRemarks.length
+                      ? itemRemarks.join(' | ')
+                      : (entry.notes || '-');
+
                     return `
                       <tr class="hover:bg-slate-50/70">
                         <td class="px-3 py-2.5 tabular-nums whitespace-nowrap font-medium text-slate-900">
@@ -1634,10 +1729,10 @@ Is CCTV recording active on all NVR?"
                             ${hasIssue ? `${entry.noCount} Temuan` : 'Semua Normal'}
                           </span>
                         </td>
-                        <td class="px-3 py-2.5 text-xs text-slate-600">${escapeHtml(entry.notes || '-')}</td>
+                        <td class="px-3 py-2.5 text-xs text-slate-600 max-w-xs truncate" title="${escapeHtml(remarkSummary)}">${escapeHtml(remarkSummary)}</td>
                         <td class="no-print px-3 py-2.5 text-right whitespace-nowrap space-x-1">
                           <button type="button" data-view-chk-entry="${entry.id}" class="rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1 text-xs font-semibold text-sky-700 hover:bg-sky-100 transition">
-                            Lihat Jawaban
+                            Lihat Detail & Remarks
                           </button>
                           <button type="button" data-delete-chk-entry="${entry.id}" title="Hapus laporan" class="rounded-lg p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition">
                             <i data-lucide="trash-2" class="w-4 h-4"></i>
@@ -1700,6 +1795,9 @@ Is CCTV recording active on all NVR?"
             val = checked ? checked.value : '';
           }
 
+          const remInput = submitForm.querySelector(`[name="chk_rem_${q.id}"]`);
+          const remarksVal = remInput ? remInput.value.trim() : '';
+
           if (q.required !== false && !val) {
             showToast(`Pertanyaan "${q.question}" wajib diisi.`, 'error');
             return;
@@ -1714,6 +1812,7 @@ Is CCTV recording active on all NVR?"
             category: q.category || 'Umum',
             question: q.question,
             answer: val || '-',
+            remarks: remarksVal,
           });
         }
 
@@ -1759,6 +1858,7 @@ Is CCTV recording active on all NVR?"
         const question = document.getElementById('newChkQuestion').value.trim();
         const category = document.getElementById('newChkCategory').value.trim() || 'IT Operations';
         const type = document.getElementById('newChkType').value || 'yes_no';
+        const hasRemarks = document.getElementById('newChkHasRemarks').checked;
         const required = document.getElementById('newChkRequired').checked;
 
         if (!question) return;
@@ -1768,13 +1868,14 @@ Is CCTV recording active on all NVR?"
           question,
           category,
           type,
+          hasRemarks,
           required,
           active: true,
         });
 
         saveState();
         renderAll();
-        showToast(`Pertanyaan "${question}" berhasil ditambahkan!`);
+        showToast(`Pertanyaan "${question}"${hasRemarks ? ' + Remarks' : ''} berhasil ditambahkan!`);
       });
 
       // Tambah Banyak Pertanyaan Sekaligus (Bulk Add)
@@ -1783,6 +1884,7 @@ Is CCTV recording active on all NVR?"
         e.preventDefault();
         const category = document.getElementById('bulkChkCategory').value.trim() || 'IT Operations';
         const type = document.getElementById('bulkChkType').value || 'yes_no';
+        const hasRemarks = document.getElementById('bulkChkHasRemarks').checked;
         const rawLines = document.getElementById('bulkChkLines').value;
 
         const lines = rawLines
@@ -1802,6 +1904,7 @@ Is CCTV recording active on all NVR?"
             question: line,
             category,
             type,
+            hasRemarks,
             required: true,
             active: true,
           });
@@ -1809,7 +1912,19 @@ Is CCTV recording active on all NVR?"
 
         saveState();
         renderAll();
-        showToast(`${lines.length} pertanyaan berhasil ditambahkan ke Daily Checklist!`);
+        showToast(`${lines.length} pertanyaan${hasRemarks ? ' beserta Remarks' : ''} berhasil ditambahkan!`);
+      });
+
+      // Toggle Remarks per Pertanyaan
+      document.querySelectorAll('[data-toggle-chk-rem]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const qId = btn.getAttribute('data-toggle-chk-rem');
+          const item = state.checklistQuestions.find((q) => String(q.id) === String(qId));
+          if (!item) return;
+          item.hasRemarks = item.hasRemarks === false ? true : false;
+          saveState();
+          renderAll();
+        });
       });
 
       // Toggle Aktif / Nonaktif Pertanyaan
@@ -1896,7 +2011,7 @@ Is CCTV recording active on all NVR?"
           showToast('Belum ada data checklist untuk di-export.', 'info');
           return;
         }
-        const rows = [['Date', 'Time', 'PIC', 'Kategori', 'Pertanyaan', 'Jawaban', 'Catatan']];
+        const rows = [['Date', 'Time', 'PIC', 'Kategori', 'Pertanyaan', 'Jawaban', 'Remarks', 'CatatanUmum']];
         state.dailyChecklistEntries.forEach((entry) => {
           (entry.answers || []).forEach((ans) => {
             rows.push([
@@ -1906,6 +2021,7 @@ Is CCTV recording active on all NVR?"
               `"${String(ans.category || '').replace(/"/g, '""')}"`,
               `"${String(ans.question || '').replace(/"/g, '""')}"`,
               `"${String(ans.answer || '').replace(/"/g, '""')}"`,
+              `"${String(ans.remarks || '').replace(/"/g, '""')}"`,
               `"${String(entry.notes || '').replace(/"/g, '""')}"`,
             ]);
           });
@@ -4046,14 +4162,3 @@ Is CCTV recording active on all NVR?"
       setMonthlyRangeFromMonth(wifiFilterMonth);
       bindGlobalEvents();
       renderAll();
-      await syncFromSheets(false);
-    }
-
-    if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', bootstrapApp);
-    } else {
-      bootstrapApp();
-    }
-  </script>
-</body>
-</html>
