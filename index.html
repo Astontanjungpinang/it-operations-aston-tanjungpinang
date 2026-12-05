@@ -4162,3 +4162,14 @@ Is CCTV recording active on all NVR?"
       setMonthlyRangeFromMonth(wifiFilterMonth);
       bindGlobalEvents();
       renderAll();
+      await syncFromSheets(false);
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', bootstrapApp);
+    } else {
+      bootstrapApp();
+    }
+  </script>
+</body>
+</html>
